@@ -19,6 +19,7 @@ const { loadEpic, epicUri, makeGame: makeEpicGame, EPIC_DATA } = require('./epic
 const { EpicDl } = require('./epicdl');
 const { loadPlatforms, applyArt, resolveArt, base } = require('./platforms');
 const { Gog } = require('./gog');
+const { ItchAccount, itchAppInstalled } = require('./itch');
 const { loadMorePlatforms } = require('./platforms2');
 const extras = require('./extras');
 const gameinfo = require('./gameinfo');
@@ -141,6 +142,7 @@ let sessions;
 let saves;
 let gog = null;
 let epicDl = null;
+let itch = null; // compte itch.io (itch.js)
 const discord = new sys.Discord();
 const POLL_MS = 5000;
 
@@ -233,6 +235,18 @@ async function sync(fresh) {
     const gogInstalled = others.filter((g) => g.store === 'gog' && g.installed);
     for (const g of gogInstalled) g.needsUpdate = gog.updateFlag(g.platformId);
     gog.checkUpdates(gogInstalled).then((changed) => { if (changed && win) win.webContents.send('library-changed'); }).catch(() => {});
+  }
+  // Jeux itch.io possédés (compte itch.io connecté) : ceux qui ne sont pas installés s'ajoutent,
+  // ceux qui le sont gagnent le studio et l'adresse de leur page
+  if (itch) {
+    const installed = new Map(others.filter((g) => g.store === 'itch').map((g) => [g.platformId, g]));
+    let owned = [];
+    try { owned = await itch.ownedGames(() => win && win.webContents.send('library-changed')); } catch (e) { console.warn('itch.io : jeux possédés indisponibles :', e.message); }
+    for (const o of owned) {
+      const have = installed.get(o.id);
+      if (have) { if (!have.developer) have.developer = o.developer; have.itchUrl = o.url; continue; }
+      others.push(base('itch', o.id, o.title, { installed: false, developer: o.developer, customCover: o.cover, itchUrl: o.url, browserGame: o.browser }));
+    }
   }
   const artCache = readJson('art-cache.json');
   applyArt(others, artCache);
@@ -606,7 +620,9 @@ function action(key, kind) {
       return open(kind === 'play' ? `amazon-games://play/${g.platformId}` : 'amazon-games://');
     case 'itch':
       if (kind === 'play' && g.exe) return launchExe(g, extra);
-      if (kind === 'store') return search('https://itch.io/search?q=');
+      if (kind === 'store') return g.itchUrl ? open(g.itchUrl) : search('https://itch.io/search?q=');
+      // Pas installé : l'app itch l'installe ; sans elle, on ouvre la page du jeu (téléchargement ou jeu en ligne)
+      if (!g.installed && !itchAppInstalled() && g.itchUrl) return open(g.itchUrl);
       return open(`itch://games/${g.platformId}`);
     case 'custom':
       if (kind === 'play') return launchExe(g, extra);
@@ -867,6 +883,7 @@ app.whenReady().then(() => {
   setInterval(checkRecaps, 6 * 3600 * 1000);
   saves = new Saves({ dataDir: app.getPath('userData'), documents: app.getPath('documents'), getBackupDir: () => settings().backupDir });
   const coversDir = dataFile('covers');
+  itch = new ItchAccount({ dataDir: app.getPath('userData'), cacheFile: dataFile('itch-owned.json') });
   gog = new Gog({
     dataDir: app.getPath('userData'),
     getDir: () => settings().gogDir,
@@ -983,6 +1000,10 @@ app.whenReady().then(() => {
   ipcMain.handle('gog:login-code', async (_e, text) => { const s = await gog.loginWithPasted(text); if (win) win.webContents.send('library-changed'); return s; });
   ipcMain.handle('gog:logout', async () => { const s = await gog.logout(); if (win) win.webContents.send('library-changed'); return s; });
   for (const k of ['pause', 'resume', 'cancel']) ipcMain.handle(`gog:${k}`, (_e, key) => gog[k](String(key)));
+  // ---------- Compte itch.io (clé API) ----------
+  ipcMain.handle('itch:status', () => itch.status());
+  ipcMain.handle('itch:connect', async (_e, key) => { const s = await itch.connect(key); if (win) win.webContents.send('library-changed'); return s; });
+  ipcMain.handle('itch:logout', async () => { const s = await itch.logout(); if (win) win.webContents.send('library-changed'); return s; });
   // ---------- Epic sans le Epic Games Launcher ----------
   ipcMain.handle('epic:status', () => epicDl.status());
   ipcMain.handle('epic:login', async () => { const s = await epicDl.login(win); if (win) win.webContents.send('library-changed'); return s; });
