@@ -141,6 +141,9 @@ async function resolveArt(games, cache) {
   let changed = false;
   for (const g of games) {
     if (cache[g.key]) continue;
+    // Jeux itch.io possédés mais pas installés : ils ont leur jaquette itch, et un seul bundle peut en
+    // compter plus de mille. Pas de recherche Steam pour eux.
+    if (g.store === 'itch' && !g.installed) continue;
     try {
       cache[g.key] = (g.store === 'gog' ? await gogArt(g.platformId) : null) || (await steamArtByName(g.name)) || { art: {} };
       changed = true;
