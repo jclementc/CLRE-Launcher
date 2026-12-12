@@ -4,8 +4,8 @@
 // Les images sont copiées dans le dossier du launcher (servi par steamart://) et référencées dans
 // prefs.assetOverrides = { [clé du jeu]: { cover?, header?, hero?, logo? } }.
 //
-// Point d'entrée pour de futures sources d'images (SteamGridDB…) : setFromUrl(key, type, url)
-// télécharge une image https et l'enregistre exactement comme un fichier choisi sur le disque.
+// setFromUrl(key, type, url) télécharge une image https et l'enregistre exactement comme un fichier choisi
+// sur le disque. Il ne filtre pas l'adresse : c'est à l'appelant (SteamGridDB : isSgdbImage) de le faire.
 const fs = require('fs');
 const path = require('path');
 
@@ -78,6 +78,7 @@ class Assets {
     if (!r.ok) throw new Error(`Téléchargement impossible (${r.status})`);
     const ext = MIME_EXT[(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()];
     if (!ext) throw new Error('Ce n’est pas une image');
+    if (Number(r.headers.get('content-length')) > MAX_BYTES) throw new Error('Image trop lourde (20 Mo maximum)'); // on abandonne avant de tout télécharger
     const buf = Buffer.from(await r.arrayBuffer());
     if (buf.length > MAX_BYTES) throw new Error('Image trop lourde (20 Mo maximum)');
     return this._save(key, type, ext, (dest) => fs.writeFileSync(dest, buf));
