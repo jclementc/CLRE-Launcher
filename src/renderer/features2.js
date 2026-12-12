@@ -290,7 +290,7 @@ async function openAssets(key) {
     const custom = !!info.custom[type];
     return `<div class="asset-row" data-type="${type}">
       <div class="asset-thumb t-${type}">${url ? `<img src="${esc(url)}" alt="">` : '<span>Aucun</span>'}</div>
-      <div class="asset-info"><b>${esc(t.label)}</b>${custom ? '<span class="asset-badge">Perso</span>' : ''}<small>${esc(t.hint)}</small>
+      <div class="asset-info"><b>${esc(t.label)}</b><small>${esc(t.hint)}</small>
         <div class="asset-btns"><button type="button" class="btn btn-ghost" data-asset-pick="${type}">Choisir…</button>${sgBtn(`data-asset-sgdb="${type}"`, 'SteamGridDB')}${custom ? `<button type="button" class="btn btn-ghost" data-asset-reset="${type}">Rétablir</button>` : ''}</div>
       </div></div>`;
   };

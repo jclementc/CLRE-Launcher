@@ -50,7 +50,6 @@
 .asset-thumb.t-logo img { object-fit: contain; padding: 8px; }
 .asset-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .asset-info small { color: var(--text-2); font-weight: 400; }
-.asset-badge { margin-left: 8px; padding: 1px 7px; border-radius: 99px; background: var(--fill); font-size: 11px; font-weight: 500; }
 .asset-btns { display: flex; gap: 8px; margin-top: 4px; }
 
 .asset-btns { flex-wrap: wrap; }
