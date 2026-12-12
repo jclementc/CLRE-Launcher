@@ -170,6 +170,7 @@ h2.section.big { font-size: 24px; letter-spacing: -0.02em; }
 /* Boutons : capsules pour les actions sur l'art, rectangles arrondis ailleurs */
 .btn { height: 36px; padding: 0 16px; border-radius: 18px; border: 0; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: default; white-space: nowrap; transition: background-color 120ms var(--ease), color 120ms var(--ease), transform 120ms var(--ease); }
 .btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.4; pointer-events: none; }
 .btn-primary, .btn-light { background: var(--text); color: var(--on-text); }
 .btn-primary:hover, .btn-light:hover { background: var(--text); }
 .btn-running { background: var(--fill-strong); color: var(--text); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
