@@ -579,7 +579,7 @@ function action(key, kind) {
     case 'gog':
       // Mise à jour disponible : le bouton « Mettre à jour » réinstalle par-dessus avec le dernier installateur
       if (kind === 'play' && g.needsUpdate && gog && gog.auth) {
-        return gog.enqueue(g.platformId, g.name, { installDir: g.installDir }).catch((e) => ({ error: e.message }));
+        return gog.enqueue(g.platformId, g.originalName || g.name, { installDir: g.installDir }).catch((e) => ({ error: e.message }));
       }
       if (kind === 'play' && g.exe) return launchExe(g, extra);
       if (kind === 'store') return search('https://www.gog.com/fr/games?query=');
@@ -589,7 +589,7 @@ function action(key, kind) {
       // Installation directe, sans GOG Galaxy, quand le compte GOG est connecté
       if (kind === 'install' && gog) {
         if (!gog.auth) return { needLogin: true };
-        return gog.enqueue(g.platformId, g.name).catch((e) => ({ error: e.message, needLogin: e.code === 'nologin' }));
+        return gog.enqueue(g.platformId, g.originalName || g.name).catch((e) => ({ error: e.message, needLogin: e.code === 'nologin' }));
       }
       return open(`goggalaxy://openGameView/${g.platformId}`);
     case 'ubisoft':
@@ -1220,7 +1220,8 @@ app.whenReady().then(() => {
   });
   // ---------- SteamGridDB : propositions de visuels, remplissage automatique ----------
   const sgdbGame = (key) => games.get(gameKey(key));
-  ipcMain.handle('sgdb:test', () => sgdb.test());
+  // Teste la clé saisie (pas encore enregistrée) ou, à défaut, celle déjà enregistrée
+  ipcMain.handle('sgdb:test', (_e, key) => sgdb.test(typeof key === 'string' ? key.trim() : ''));
   ipcMain.handle('sgdb:search', (_e, term) => sgdb.search(term));
   // Corrige le jeu SteamGridDB associé quand la détection se trompe
   ipcMain.handle('sgdb:set-game', (_e, key, id, name) => {
@@ -1240,10 +1241,10 @@ app.whenReady().then(() => {
     const have = (games.get(g.key).artCustom) || {};
     const done = [];
     const missed = [];
-    const byPath = {}; // heroes sert à la fois pour la bannière et l'arrière-plan : une seule requête
+    const byPath = {}; // visuels qui partagent la même requête (même catégorie et mêmes filtres) : une seule requête
     for (const type of Object.keys(SGDB_KINDS)) {
       if (have[type]) continue;
-      const p = SGDB_KINDS[type].path;
+      const p = JSON.stringify(SGDB_KINDS[type]); // pas seulement le chemin : la jaquette et la bannière viennent toutes deux de « grids »
       try {
         byPath[p] = byPath[p] || (await sgdb.options(g, type)).items;
         const top = byPath[p][0];
@@ -1270,8 +1271,6 @@ app.whenReady().then(() => {
     assets.setFromPath(key, type, r.filePaths[0]);
     return true;
   });
-  // Image à une adresse https (sera utilisé par les sources en ligne)
-  ipcMain.handle('assets:set-url', async (_e, key, type, url) => { await assets.setFromUrl(gameKey(key), type, url); return true; });
   ipcMain.handle('assets:reset', (_e, key, type) => assets.reset(gameKey(key), type || undefined));
 
   // ---------- Récap : export de la carte en image ----------
