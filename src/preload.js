@@ -114,7 +114,6 @@ contextBridge.exposeInMainWorld('launcher', {
   sgdbAuto: call('sgdb:auto'),
   assetsGet: call('assets:get'),
   assetsPick: call('assets:pick'),
-  assetsSetUrl: call('assets:set-url'),
   assetsReset: call('assets:reset'),
   capture: call('capture'),
   exportData: call('data:export'),

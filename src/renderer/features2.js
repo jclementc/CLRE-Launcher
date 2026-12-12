@@ -236,8 +236,10 @@ async function openSgdbPicker(key, type, page = 0, prev = []) {
     <div class="m-actions"><button type="button" class="btn btn-ghost" data-sg-back>Retour</button></div>`);
   let dlg = shell('<p class="small">Chargement…</p>');
   $('[data-sg-back]', dlg).onclick = back;
+  const loading = $('form', dlg);
   let res;
-  try { res = await api.sgdbOptions(key, type, page); } catch (err) { dlg = shell(`<p class="small">${esc(cleanErr(err))}</p>`); $('[data-sg-back]', dlg).onclick = back; return; }
+  try { res = await api.sgdbOptions(key, type, page); } catch (err) { if (!dlg.open || $('form', dlg) !== loading) return; dlg = shell(`<p class="small">${esc(cleanErr(err))}</p>`); $('[data-sg-back]', dlg).onclick = back; return; }
+  if (!dlg.open || $('form', dlg) !== loading) return; // l'utilisateur a cliqué sur « Retour » (ou fermé) pendant le chargement
   const items = [...prev, ...res.items];
   dlg = shell(items.length
     ? `<div class="sg-grid t-${type}">${items.map((x, i) => `<button type="button" class="sg-item" data-sg="${i}" title="${esc(`${x.width}×${x.height}${x.author ? ' · ' + x.author : ''}`)}"><img src="${esc(x.thumb)}" alt="" loading="lazy"><span>${x.width}×${x.height}</span></button>`).join('')}</div>${res.more ? '<button type="button" class="btn btn-ghost" data-sg-more>Voir plus</button>' : ''}`
@@ -276,8 +278,8 @@ function openSgdbGamePicker(key, type) {
 }
 
 // ---------- Visuels personnalisés (jaquette, bannière, arrière-plan, logo) ----------
-// Chaque ligne = un type de visuel. Les sources en ligne (SteamGridDB…) viendront s'ajouter à côté de
-// « Choisir… » avec api.assetsSetUrl(key, type, url), qui enregistre l'image comme un fichier local.
+// Chaque ligne = un type de visuel. SteamGridDB s'ajoute à côté de « Choisir… » via api.sgdbApply
+// (le main n'accepte que les images steamgriddb.com, pas d'URL arbitraire).
 async function openAssets(key) {
   const [info, prefs] = await Promise.all([api.assetsGet(key), api.getPrefs()]);
   const g = byId(key);
@@ -297,7 +299,7 @@ async function openAssets(key) {
     <div class="asset-list">${Object.entries(info.types).map(row).join('')}</div>
     <div class="m-actions">${Object.keys(info.custom).length ? '<button type="button" class="btn btn-ghost" data-asset-reset-all>Tout rétablir</button>' : ''}<button type="button" class="btn btn-light" data-close>Fermer</button></div>`);
   const refresh = async (msg) => { if (msg) toast(msg); await sync(true); if (dlg.open) { dlg.close(); await openAssets(key); } };
-  dlg.onclick = async (e) => {
+  $('form', dlg).onclick = async (e) => { // sur le formulaire (recréé à chaque modal), pas sur le dialogue partagé #settings
     const pick = e.target.closest('[data-asset-pick]');
     const reset = e.target.closest('[data-asset-reset]');
     try {
@@ -568,7 +570,7 @@ settingsSystem = function (prefs) {
   <fieldset class="field set"><legend>SteamGridDB</legend>
     <div class="pick"><input name="sgdbKey" type="password" autocomplete="off" placeholder="${prefs.hasSgdbKey ? esc(prefs.sgdbKey) + ' (enregistrée)' : 'Colle ta clé API ici'}"><button type="button" class="btn btn-ghost" id="test-sgdb">Tester</button></div>
     <label class="check"><input type="checkbox" name="sgdbNsfw" ${s.sgdbNsfw ? 'checked' : ''}> Autoriser les images pour adultes (NSFW)</label>
-    ${prefs.hasSgdbKey ? '<label class="check"><input type="checkbox" name="clearSgdbKey"> Supprimer la clé enregistrée</label>' : ''}
+    ${prefs.hasSgdbKey ? '<div class="actions"><button type="button" class="btn btn-ghost" data-clear-key="sgdb">Supprimer la clé enregistrée</button></div>' : ''}
     <small id="sgdb-status">Permet de choisir jaquettes, bannières, arrière-plans et logos sur SteamGridDB (Visuels du jeu). La clé est gratuite : steamgriddb.com › ton profil › Préférences › API</small>
   </fieldset>
   <fieldset class="field set"><legend>Mises à jour du launcher</legend>
@@ -652,8 +654,8 @@ new MutationObserver(() => {
     const typed = $('[name=sgdbKey]', dlg).value.trim();
     st.textContent = 'Vérification…';
     try {
+      await api.sgdbTest(typed); // teste la clé saisie avant de l'enregistrer : une clé refusée n'écrase pas la bonne
       if (typed) { await api.setPrefs({ sgdbKey: typed }); $('[name=sgdbKey]', dlg).value = ''; $('[name=sgdbKey]', dlg).placeholder = '•••• (enregistrée)'; }
-      await api.sgdbTest();
       st.textContent = 'Clé valide : tu peux choisir tes visuels sur SteamGridDB';
     } catch (e) { st.textContent = cleanErr(e); }
   };
