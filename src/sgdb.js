@@ -1,7 +1,7 @@
 // Client SteamGridDB (API v2). Tourne dans le processus principal : la clé API ne passe jamais côté interface.
 // Doc : https://www.steamgriddb.com/api/v2
 //
-// SteamGridDB ne distingue pas « bannière » et « arrière-plan » : les deux viennent de la catégorie « heroes ».
+// La bannière (920×430) vient des « grids » horizontaux, l'arrière-plan des « heroes ».
 const { readJsonSafe, writeJsonAtomic } = require('./fsutil');
 
 const BASE = 'https://www.steamgriddb.com/api/v2';
@@ -10,7 +10,7 @@ const PAGE = 50; // taille de page fixée par l'API
 // Pour chaque type de visuel du launcher : catégorie SteamGridDB et filtres (images fixes ; le contenu NSFW dépend du réglage)
 const KINDS = {
   cover: { path: 'grids', params: { dimensions: '600x900,342x482,660x930', types: 'static' } },
-  header: { path: 'heroes', params: { types: 'static' } },
+  header: { path: 'grids', params: { dimensions: '920x430,460x215', types: 'static' } },
   hero: { path: 'heroes', params: { types: 'static' } },
   logo: { path: 'logos', params: { types: 'static' } },
 };
@@ -29,8 +29,8 @@ class SteamGridDb {
 
   get hasKey() { return !!this.getKey(); }
 
-  async _get(route, params = {}) {
-    const key = this.getKey();
+  async _get(route, params = {}, keyOverride = '') {
+    const key = keyOverride || this.getKey();
     if (!key) throw new Error('Ajoute ta clé API SteamGridDB dans Réglages › Général');
     const q = new URLSearchParams({ nsfw: this.getNsfw() ? 'any' : 'false', humor: 'false', ...params }).toString();
     let r;
@@ -45,8 +45,8 @@ class SteamGridDb {
     return j.data;
   }
 
-  // Vérifie la clé (renvoie true, ou lève une erreur lisible)
-  async test() { await this._get('/search/autocomplete/portal'); return true; }
+  // Vérifie une clé (celle fournie, sinon l'enregistrée) : renvoie true, ou lève une erreur lisible
+  async test(key = '') { await this._get('/search/autocomplete/portal', {}, key); return true; }
 
   search(term) {
     const t = String(term || '').trim();
