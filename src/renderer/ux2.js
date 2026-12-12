@@ -152,6 +152,27 @@ new MutationObserver(() => {
   form.addEventListener('input', (e) => { if (e.target.id !== 'prefs-q' && e.target.type !== 'password' && e.target.tagName === 'INPUT' && e.target.type === 'text') autoSavePrefs(form); });
   form.addEventListener('focusout', (e) => { if (e.target.name === 'apiKey' && e.target.value) autoSavePrefs(form, true); });
   form.addEventListener('click', (e) => { if (e.target.closest('[data-close-prefs]')) { e.preventDefault(); dlg.close(); } });
+  // boutons « Supprimer la clé enregistrée » : action immédiate, plus de case à cocher
+  form.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-clear-key]');
+    if (!btn) return;
+    const isSteam = btn.dataset.clearKey === 'steam'
+    const input = form.querySelector(isSteam ? '[name="apiKey"]' : '[name="sgdbKey"]');
+    btn.disabled = true;
+    try {
+      await api.setPrefs(isSteam ? { apiKey: null } : { sgdbKey: null });
+      if (state.prefs) { if (isSteam) { state.prefs.hasApiKey = false; state.prefs.apiKey = ''; } else { state.prefs.hasSgdbKey = false; state.prefs.sgdbKey = '' } }
+      if (input) { input.value = ''; input.placeholder = isSteam ? 'Colle ta clé ici' : 'Colle ta clé API ici'; }
+      (btn.closest('.row') || btn).remove();
+      if (isSteam) { for (const k of ['friends', 'wishlist']) delete state.cache[k]; state.cache.ach = {}; sync(true); }
+      toast('Clé supprimée');
+      render({ quiet: true });
+    } catch (err) {
+      btn.disabled = false;
+      console.error('[PREFS] clear key failed:', err);
+      toast('Impossible de supprimer la clé');
+    }
+  });
   // Les dossiers choisis (sauvegardes, PresentMon) remplissent des champs cachés : on enregistre aussi à la fermeture
   dlg.addEventListener('close', () => { if (form.isConnected) autoSavePrefs(form, true); }, { once: true });
   // Les boutons de couleur d'accent et de thème posent des valeurs sans « change » natif : on écoute les clics aussi
