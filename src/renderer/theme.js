@@ -9,7 +9,8 @@ function applyTheme(t) {
   const oldVars = document.getElementById('theme-vars');
   const sameTheme = !!(t && oldCss && root.dataset.theme === t.id);
   if (oldVars) oldVars.remove();
-  root.classList.forEach((c) => { if (c.startsWith('theme-opt-')) root.classList.remove(c); });
+  // Copie de la liste : la parcourir en y retirant des classes en saute une sur deux
+  [...root.classList].forEach((c) => { if (c.startsWith('theme-opt-')) root.classList.remove(c); });
   root.dataset.theme = (t && t.id) || 'graphite';
   root.dataset.themeScheme = (t && t.scheme) || 'default';
   root.style.colorScheme = (t && t.colorScheme) || 'dark';

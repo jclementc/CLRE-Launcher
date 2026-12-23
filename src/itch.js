@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { safeStorage } = require('electron');
-const { writeAtomic } = require('./fsutil');
+const { writeAtomic, removeAtomic } = require('./fsutil');
 
 const API = 'https://api.itch.io';
 const OWNED_TTL = 10 * 60e3;
@@ -42,7 +42,7 @@ class ItchAccount {
   writeAuth(a) {
     this.auth = a;
     this.saving = this.saving.then(async () => {
-      if (!a) { try { fs.unlinkSync(this.authFile); } catch { /* déjà absent */ } return; }
+      if (!a) { removeAtomic(this.authFile); return; }
       const txt = JSON.stringify(a);
       writeAtomic(this.authFile, (await safeStorage.isAsyncEncryptionAvailable()) ? await safeStorage.encryptStringAsync(txt) : Buffer.from(txt));
     }).catch((e) => console.warn('itch.io : clé non enregistrée :', e.message));
@@ -61,7 +61,8 @@ class ItchAccount {
       r = await fetch(API + route, { headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'CLRE-Launcher' }, signal: AbortSignal.timeout(20000) });
     } catch { throw new Error('itch.io est injoignable (hors ligne ?)'); }
     const j = await r.json().catch(() => null);
-    if (r.status === 401 || r.status === 403 || (j && Array.isArray(j.errors) && j.errors.some((e) => /invalid key|unauthorized/i.test(e)))) {
+    // Un 403 sans réponse JSON vient d'un pare-feu ou d'un proxy, pas de la clé : on ne la jette pas pour ça
+    if (r.status === 401 || (r.status === 403 && j && j.errors) || (j && Array.isArray(j.errors) && j.errors.some((e) => /invalid key|unauthorized/i.test(e)))) {
       throw Object.assign(new Error('Clé API itch.io refusée : vérifie-la ou crée-en une nouvelle'), { code: 'badkey' });
     }
     if (r.status === 429) throw new Error('Trop de requêtes vers itch.io, réessaie dans un instant');
@@ -76,16 +77,18 @@ class ItchAccount {
     const j = await this.api('/profile', key);
     const u = (j && j.user) || {};
     await this.writeAuth({ key, username: u.display_name || u.username || '' });
+    this.loading = null; // une mise à jour en cours concernait l'ancien compte
     this.owned = null; // autre compte possible : on oublie l'ancienne liste
     this.ownedAt = 0;
-    try { fs.unlinkSync(this.cacheFile); } catch { /* déjà absent */ }
+    removeAtomic(this.cacheFile);
     return this.status();
   }
 
   async logout() {
     await this.writeAuth(null);
+    this.loading = null;
     this.owned = null;
-    try { fs.unlinkSync(this.cacheFile); } catch { /* déjà absent */ }
+    removeAtomic(this.cacheFile);
     return this.status();
   }
 
@@ -106,8 +109,11 @@ class ItchAccount {
   refresh(onChange) {
     if (this.loading) return this.loading;
     const before = JSON.stringify(this.owned || null);
-    this.loading = this.fetchOwned()
+    const key = this.auth.key;
+    const stale = () => !this.auth || this.auth.key !== key; // compte changé entre-temps
+    const run = this.fetchOwned(key)
       .then((list) => {
+        if (stale()) return;
         this.owned = list;
         this.ownedAt = Date.now();
         const txt = JSON.stringify(list);
@@ -116,19 +122,21 @@ class ItchAccount {
         if (before !== 'null' && onChange) onChange();
       })
       .catch((e) => {
+        if (stale()) return;
         if (e.code === 'badkey') { this.writeAuth(null); this.owned = null; if (onChange) onChange(); } // clé révoquée : on la retire
         else this.ownedAt = Date.now() - OWNED_TTL + 60e3; // hors ligne : on réessaie dans une minute, pas à chaque synchro
         console.warn('itch.io : jeux possédés indisponibles :', e.message);
       })
-      .finally(() => { this.loading = null; });
-    return this.loading;
+      .finally(() => { if (this.loading === run) this.loading = null; });
+    this.loading = run;
+    return run;
   }
 
-  async fetchOwned() {
+  async fetchOwned(key) {
     const byId = new Map();
     // La doc prévient qu'une page peut être incomplète sans être la dernière : on s'arrête sur une page vide.
     for (let page = 1; page <= MAX_PAGES; page++) {
-      const j = await this.api(`/profile/owned-keys?page=${page}&per_page=${PER_PAGE}`);
+      const j = await this.api(`/profile/owned-keys?page=${page}&per_page=${PER_PAGE}`, key);
       const keys = Array.isArray(j.owned_keys) ? j.owned_keys : [];
       if (!keys.length) break;
       for (const k of keys) {

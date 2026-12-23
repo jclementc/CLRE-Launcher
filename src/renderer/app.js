@@ -491,7 +491,7 @@ function viewList() {
         <span class="m">${g.playtime ? fmtPlaytime(g.playtime) : '—'}</span>
         <span class="m">${g.lastPlayed ? fmtRel(g.lastPlayed) : '—'}</span>
         <span class="m">${g.installed ? fmtSize(g.sizeOnDisk) : 'Non installé'}</span>
-        <span>${g.installed ? `<button type="button" class="btn btn-ghost" data-act="play" data-id="${g.key}">Jouer</button>` : `<button type="button" class="btn btn-ghost" data-act="install" data-id="${g.key}">Installer</button>`}</span>
+        <span>${g.installed ? `<button type="button" class="btn btn-ghost" data-act="play" data-id="${g.key}">Jouer</button>` : g.managed ? `<button type="button" class="btn btn-ghost" data-act="play" data-id="${g.key}">Ouvrir</button>` : `<button type="button" class="btn btn-ghost" data-act="install" data-id="${g.key}">Installer</button>`}</span>
       </div>`).join('')}</div>`;
   }
   return toolbar + activity + `<div class="grid">${list.map((g) => coverCard(g, sort === 'size' && g.installed ? fmtSize(g.sizeOnDisk) : undefined)).join('')}</div>`;
@@ -744,7 +744,7 @@ async function doAction(act, id, el) {
   const g = id ? byId(id) : null;
   switch (act) {
     case 'play':
-      api.play(id);
+      api.play(id).then((r) => { if (r && r.error) toast(r.error); }).catch((e) => toast(cleanErr(e)));
       toast(g && g.needsUpdate ? `Mise à jour de ${g.name} via ${storeOf(g)}…` : `Lancement de ${g ? g.name : 'du jeu'}…`);
       break;
     case 'install': api.install(id); toast(`Installation de ${g ? g.name : 'du jeu'} demandée à ${g ? storeOf(g) : 'Steam'}`); break;
@@ -837,9 +837,9 @@ $('#search').addEventListener('input', (e) => {
   }, 120);
 });
 $('#search').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || !state.search) return;
-  const q = state.search.toLowerCase();
-  const hit = games().find((g) => g.name.toLowerCase().includes(q));
+  if (e.key !== 'Enter') return;
+  // Même recherche que la page de résultats : Entrée ouvre le premier jeu affiché
+  const hit = searchGames(games(), e.target.value)[0];
   if (hit) go({ view: 'game', id: hit.key });
 });
 

@@ -318,7 +318,7 @@ recapRange = function () {
   const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
   const f = (x, o) => x.toLocaleDateString('fr-FR', o);
   const label = monday.getMonth() === sunday.getMonth() ? `Du ${monday.getDate()} au ${f(sunday, { day: 'numeric', month: 'long' })}` : `Du ${f(monday, { day: 'numeric', month: 'short' })} au ${f(sunday, { day: 'numeric', month: 'short' })}`;
-  return { from: monday, to: new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7), label, file: `recap-semaine-${monday.toISOString().slice(0, 10)}` };
+  return { from: monday, to: new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7), label, file: `recap-semaine-${dayKey(monday.getTime() / 1000)}` };
 };
 const _recapView = VIEWS.recap;
 VIEWS.recap = () => {

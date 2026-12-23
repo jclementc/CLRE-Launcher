@@ -67,7 +67,7 @@ function storySlides(c) {
   const { d, range, kind, top, tint, achs, rare, pName, pText, diff } = c;
   const P = STORY_PAL;
   const period = { week: 'de la semaine', month: 'du mois', year: 'de l’année' }[state.recap.mode] || 'de la période';
-  const hh = Math.floor(d.total / 3600), mm = Math.round((d.total % 3600) / 60);
+  const mins = Math.round(d.total / 60), hh = Math.floor(mins / 60), mm = mins % 60;
   const wdNames = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   const slotNames = ['la nuit', 'le matin', 'l’après-midi', 'le soir'];
   const slotShort = ['Nuit', 'Matin', 'Après-midi', 'Soir'];

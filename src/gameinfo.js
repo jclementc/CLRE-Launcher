@@ -54,13 +54,15 @@ function achievementSummaries(steamPath, accountId, appids) {
   }
   return out;
 }
+// null = pas de réponse (hors ligne, Steam en panne) ; {} = jeu sans statistiques
 async function globalPercents(appid) {
   try {
     const r = await fetch(`https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=${appid}`);
+    if (r.status === 429 || r.status >= 500) return null;
     if (!r.ok) return {};
     const list = ((await r.json()).achievementpercentages || {}).achievements || [];
     return Object.fromEntries(list.map((a) => [a.name, Number(a.percent)]));
-  } catch { return {}; }
+  } catch { return null; }
 }
 
 // ---------- HowLongToBeat (pas d'API officielle : on passe par la recherche du site) ----------

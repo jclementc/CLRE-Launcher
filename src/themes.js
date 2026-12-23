@@ -305,7 +305,8 @@ class Themes {
     try { u = new URL(url); } catch { return null; }
     const found = this.dirOf(u.hostname);
     if (!found) return null;
-    const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+    let rel;
+    try { rel = decodeURIComponent(u.pathname).replace(/^\/+/, ''); } catch { return null; }
     const ext = path.extname(rel).toLowerCase();
     if (!SERVED.has(ext)) return null;
     let file;

@@ -6,14 +6,13 @@ const ownedCache = new Map(); // steamid -> { t, appids | null }
 async function ownedGames(apiKey, steamId) {
   const hit = ownedCache.get(steamId);
   if (hit && hit.t > Date.now() - 86400000) return hit.appids;
-  let appids = null;
+  let appids;
   try {
     const r = await fetch(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(apiKey)}&steamid=${steamId}&include_played_free_games=1&include_appinfo=0`);
-    if (r.ok) {
-      const g = ((await r.json()).response || {}).games;
-      appids = Array.isArray(g) ? g.map((x) => String(x.appid)) : null; // null = profil privé
-    }
-  } catch { /* hors ligne */ }
+    if (!r.ok) return undefined;
+    const g = ((await r.json()).response || {}).games;
+    appids = Array.isArray(g) ? g.map((x) => String(x.appid)) : null; // null = profil privé
+  } catch { return undefined; } // hors ligne ou Steam en panne : inconnu, on ne le retient pas
   ownedCache.set(steamId, { t: Date.now(), appids });
   return appids;
 }
@@ -23,12 +22,15 @@ async function commonGames(apiKey, friendIds, myGames, tagNames) {
   if (!apiKey) return { error: 'nokey' };
   const per = {};
   const privateIds = [];
+  let failed = 0;
   for (const id of friendIds) {
     const owned = await ownedGames(apiKey, id);
+    if (owned === undefined) { failed++; continue; }
     if (!owned) { privateIds.push(id); continue; }
     per[id] = new Set(owned);
   }
   const visible = Object.keys(per);
+  if (failed && !visible.length) return { error: 'Steam ne répond pas' };
   const multi = /multijoueur|coop|en ligne|jcj|massivement|battle royale|local/i;
   const games = myGames.filter((g) => g.store === 'steam').map((g) => {
     const withIds = visible.filter((id) => per[id].has(String(g.appid)));
@@ -64,21 +66,23 @@ class Parties {
     const list = p.parties || [];
     const now = Date.now();
     let dirty = false;
+    const alerts = []; // envoyées après l'écriture : notify() écrit aussi dans prefs.json
     for (const ev of list) {
       ev.notified = ev.notified || {};
       const who = ev.friends && ev.friends.length ? ` avec ${ev.friends.map((f) => f.name).slice(0, 3).join(', ')}${ev.friends.length > 3 ? '…' : ''}` : '';
       if (ev.remind > 0 && !ev.notified.before && now >= ev.time - ev.remind * 60000 && now < ev.time) {
         ev.notified.before = true; dirty = true;
-        this.notify(`Soirée ${ev.name} dans ${ev.remind} min`, `Prépare-toi${who}`, ev);
+        alerts.push([`Soirée ${ev.name} dans ${ev.remind} min`, `Prépare-toi${who}`, ev]);
       }
       if (!ev.notified.start && now >= ev.time && now < ev.time + 3600000) {
         ev.notified.start = true; dirty = true;
-        this.notify(`C’est l’heure : ${ev.name}`, `Ta soirée jeu commence${who}`, ev);
+        alerts.push([`C’est l’heure : ${ev.name}`, `Ta soirée jeu commence${who}`, ev]);
       }
     }
     const kept = list.filter((ev) => ev.time > now - 2 * 86400000);
     if (kept.length !== list.length) dirty = true;
     if (dirty) { p.parties = kept; this.write(p); }
+    for (const a of alerts) this.notify(...a);
   }
 }
 

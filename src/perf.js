@@ -4,10 +4,11 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
+// Le relevé s'arrête de lui-même si le launcher disparaît (plantage) au lieu de tourner sans fin
 const SAMPLER = `
 $ErrorActionPreference='SilentlyContinue'
 $total = (Get-CimInstance Win32_OperatingSystem).TotalVisibleMemorySize
-while ($true) {
+while (Get-Process -Id ${process.pid}) {
   $c = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime
   $g = (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "Name LIKE '%engtype_3D'" | Measure-Object UtilizationPercentage -Sum).Sum
   $v = (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory | Measure-Object DedicatedUsage -Sum).Sum
@@ -88,22 +89,29 @@ class Perf {
     this.runs.delete(key);
     try { run.proc && run.proc.kill(); } catch {}
     try { run.pm && run.pm.kill(); } catch {}
-    const end = Math.floor(Date.now() / 1000);
+    // Après une veille du PC, l'heure actuelle est bien plus tardive que la dernière mesure
+    const last = run.samples.length ? Number(run.samples[run.samples.length - 1].t) || Infinity : Infinity;
+    const end = Math.min(Math.floor(Date.now() / 1000), last + 30);
     if (end - run.start < 60 || run.samples.length < 3) return null;
     const out = { key, name, start: run.start, end, samples: run.samples };
     try {
       fs.mkdirSync(this.dir, { recursive: true });
       fs.writeFileSync(path.join(this.dir, `${safe(key)}_${run.start}.json`), JSON.stringify(out));
+      for (const f of this.files(key).slice(KEEP)) fs.rmSync(path.join(this.dir, f), { force: true });
     } catch { /* disque */ }
     return out;
   }
   stopAll() { for (const k of [...this.runs.keys()]) this.stop(k, k); }
+  // Relevés d'un jeu, du plus récent au plus ancien
+  files(key) {
+    const start = safe(key) + '_';
+    try { return fs.readdirSync(this.dir).filter((f) => f.startsWith(start) && /^\d+\.json$/.test(f.slice(start.length))).sort().reverse(); } catch { return []; }
+  }
   list(key) {
-    let files = [];
-    try { files = fs.readdirSync(this.dir).filter((f) => f.startsWith(safe(key) + '_')); } catch { return []; }
-    return files.sort().reverse().slice(0, 12).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(this.dir, f), 'utf8')); } catch { return null; } }).filter(Boolean);
+    return this.files(key).slice(0, 12).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(this.dir, f), 'utf8')); } catch { return null; } }).filter(Boolean);
   }
 }
+const KEEP = 30; // relevés gardés par jeu (la fiche affiche les plus récents)
 const IGNORE = /^(dwm|clre-launcher|electron|explorer|chrome|msedge|firefox|discord|steamwebhelper|epicgameslauncher|searchhost|textinputhost|shellexperiencehost|startmenuexperiencehost|applicationframehost)\.exe$/;
 const safe = (k) => String(k).replace(/[^\w.-]+/g, '_');
 function percentile(arr, p) { const a = [...arr].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(p * a.length))] || 16.7; }

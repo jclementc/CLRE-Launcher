@@ -43,7 +43,7 @@ class Rarity {
       while (i < todo.length) {
         const id = todo[i++];
         const p = await gameinfo.globalPercents(id);
-        this.db[id] = { t: now, p };
+        if (p) this.db[id] = { t: now, p }; // sans réponse : on garde l'ancienne valeur et on réessaiera
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));

@@ -8,7 +8,7 @@ const { spawn } = require('child_process');
 
 // ---------- Statut Discord (Rich Presence via le canal local de l'app Discord) ----------
 class Discord {
-  constructor() { this.sock = null; this.ready = false; this.clientId = ''; this.pending = null; this.nonce = 0; }
+  constructor() { this.sock = null; this.ready = false; this.clientId = ''; this.pending = null; this.nonce = 0; this.attempt = 0; this.connecting = false; }
 
   frame(op, data) {
     const json = Buffer.from(JSON.stringify(data));
@@ -19,17 +19,24 @@ class Discord {
 
   connect(clientId) {
     if (!clientId) { this.close(); return; }
-    if (this.sock && this.clientId === clientId) return;
+    if ((this.sock || this.connecting) && this.clientId === clientId) return;
     this.close();
     this.clientId = clientId;
+    this.connecting = true;
+    const attempt = this.attempt; // close() l'augmente : une tentative dépassée s'arrête d'elle-même
     const tryPipe = (i) => {
-      if (i > 9) return;
+      if (attempt !== this.attempt) return;
+      if (i > 9) { this.connecting = false; return; }
       const sock = net.createConnection(`\\\\?\\pipe\\discord-ipc-${i}`);
-      sock.once('error', () => tryPipe(i + 1));
+      const next = () => tryPipe(i + 1);
+      sock.once('error', next);
       sock.once('connect', () => {
+        sock.off('error', next); // connecté : une erreur plus tard ne doit pas rouvrir d'autres canaux
+        if (attempt !== this.attempt) { sock.on('error', () => {}); sock.destroy(); return; }
+        this.connecting = false;
         this.sock = sock;
-        sock.on('error', () => this.close());
-        sock.on('close', () => { this.sock = null; this.ready = false; });
+        sock.on('error', () => { if (this.sock === sock) this.close(); });
+        sock.on('close', () => { if (this.sock === sock) { this.sock = null; this.ready = false; } });
         sock.on('data', (buf) => {
           // Réponse du handshake : Discord est prêt à recevoir l'activité
           if (!this.ready && buf.length >= 8 && buf.readInt32LE(0) === 1) {
@@ -50,6 +57,8 @@ class Discord {
   }
 
   close() {
+    this.attempt++;
+    this.connecting = false;
     if (this.sock) { try { this.sock.destroy(); } catch { /* rien */ } }
     this.sock = null; this.ready = false;
   }

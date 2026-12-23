@@ -104,6 +104,8 @@ function writeJson(name, v) { writeJsonAtomic(dataFile(name), v, true); }
 let prefsCache = null;
 const readPrefs = () => structuredClone(prefsCache || (prefsCache = readJson('prefs.json')));
 const writePrefs = (p) => { writeJson('prefs.json', p); prefsCache = structuredClone(p); };
+// Dépôt public du launcher : c'est là que « Vérifier » cherche les nouvelles versions, sauf choix contraire
+const UPDATE_REPO = 'jclementc/CLRE-Launcher';
 const system = () => ({ closeToTray: true, autostart: false, shortcut: true, ...(readPrefs().system || {}) });
 // Réglages des fonctions en plus (notifications, Discord, sauvegardes, mises à jour)
 const settings = () => {
@@ -122,7 +124,7 @@ const settings = () => {
     discordAppIdDefault: DISCORD_APP_ID,
     discordEnabled: s.discordEnabled !== false,
     discordBrowse: s.discordBrowse !== false,
-    updateRepo: s.updateRepo || '',
+    updateRepo: s.updateRepo || UPDATE_REPO,
     backupDir: s.backupDir || path.join(app.getPath('documents'), 'CLRE-Launcher', 'Sauvegardes'),
     gogDir: s.gogDir || path.join(process.env.SystemDrive || 'C:', '\\', 'GOG Games'),
     epicDir: s.epicDir || path.join(process.env.SystemDrive || 'C:', '\\', 'Epic Games'),
@@ -192,7 +194,7 @@ async function sync(fresh) {
   const prefs = readPrefs();
   let steamError = null;
   try {
-    lib = await loadLibrary({ apiKey: prefs.apiKey, steamId: prefs.steamId, fresh });
+    lib = await loadLibrary({ apiKey: prefs.apiKey, steamId: prefs.steamId, fresh, ownedFile: dataFile('steam-owned.json') });
   } catch (e) {
     steamError = e.message;
     lib = { steamPath: null, user: { name: '?', id64: null }, users: [], games: [], collections: [], watchPaths: [] };
@@ -326,7 +328,7 @@ function watch(paths) {
     const steamapps = /[\\/]steamapps$/i.test(p);
     const userConfig = /[\\/]userdata[\\/]\d+[\\/]config$/i.test(p);
     try {
-      watchers.push(fs.watch(p, (ev, name) => {
+      const w = fs.watch(p, (ev, name) => {
         // Steam écrit sans arrêt dans userdata/<id>/config : seuls le temps de jeu (localconfig.vdf)
         // et les collections (cloudstorage) intéressent la bibliothèque.
         if (userConfig && !/^(localconfig\.vdf|cloudstorage)([\\/]|$)/i.test(String(name || ''))) return;
@@ -336,7 +338,10 @@ function watch(paths) {
           if (/^appmanifest_\d+\.acf$/i.test(f) && ev === 'change') return;
         }
         later();
-      }));
+      });
+      // Disque débranché ou dossier supprimé : sans cet écouteur, l'erreur ferait tomber le launcher
+      w.on('error', () => { try { w.close(); } catch { /* déjà fermé */ } });
+      watchers.push(w);
     } catch { /* dossier absent */ }
   }
 }
@@ -385,7 +390,18 @@ async function pollRunningSafe() {
   try { await pollRunning(); } catch (e) { console.warn('Relevé des jeux lancés :', e.message); } finally { polling = false; }
 }
 
+let lastPoll = 0;
 async function pollRunning() {
+  // Long trou entre deux relevés : le PC était en veille. Le temps passé en veille n'est pas du jeu, donc
+  // le compteur de partie, le rappel de pause et la mesure des performances repartent de zéro.
+  const slept = lastPoll && Date.now() - lastPoll > extras.SLEEP_GAP * 1000;
+  lastPoll = Date.now();
+  if (slept) {
+    for (const k of Object.keys(runStart)) {
+      delete runStart[k]; delete pauseShown[k];
+      if (perf) perf.stop(k, (games.get(k) || {}).name || k);
+    }
+  }
   const now = [];
   const watched = [...games.values()].filter((g) => g.store !== 'steam' && g.installed && g.processNames && g.processNames.length);
   // Registre Steam et liste des processus lus en même temps, sans bloquer l'interface
@@ -459,9 +475,11 @@ function pollDownloads(force) {
   const sig = JSON.stringify(list);
   if (sig === lastSig) return;
   // Un téléchargement Steam vraiment commencé qui disparaît de la liste : il est fini (GOG et Epic préviennent eux-mêmes)
-  const finished = lastDownloads.filter((d) => d.store === 'steam' && d.phase !== 'scheduled' && !list.some((x) => x.key === d.key));
+  const gone = lastDownloads.filter((d) => d.store === 'steam' && d.phase !== 'scheduled' && !list.some((x) => x.key === d.key));
+  // … sauf s'il a été annulé, ou si son disque a été débranché : on vérifie que le jeu est bien installé
+  const finished = gone.filter((d) => lib && extras.steamInstalled(lib.steamPath, d.key));
   for (const d of finished) notify('downloads', `${d.name} est prêt`, d.kind === 'update' ? 'Mise à jour terminée' : 'Téléchargement terminé, tu peux lancer le jeu', { view: 'game', id: d.key });
-  if (finished.length) win.webContents.send('library-changed');
+  if (gone.length) win.webContents.send('library-changed');
   lastDownloads = list;
   lastSig = sig;
   win.webContents.send('downloads', list);
@@ -771,20 +789,22 @@ function checkRecaps() {
       year: [new Date(d.getFullYear() - 1, 0, 1).getTime() / 1000, new Date(d.getFullYear(), 0, 1).getTime() / 1000],
     };
     const label = { week: 'de la semaine', month: 'du mois', year: 'de l’année' };
-    let sent = false;
+    let ready = null;
     for (const k of ['year', 'month', 'week']) {
       if (seen[k] === ids[k]) continue;
       const first = !seen[k];
       seen[k] = ids[k];
-      if (first || sent) continue; // pas de notification au tout premier lancement
+      if (first || ready) continue; // pas de notification au tout premier lancement
       const [from, to] = prev[k];
       const secs = sessions.list.filter((x) => x.end > from && x.start < to).reduce((a, x) => a + Math.min(x.end, to) - Math.max(x.start, from), 0);
       if (secs < 600) continue;
-      notify('recaps', `Ton récap ${label[k]} est prêt`, `${Math.floor(secs / 3600)}h${String(Math.round((secs % 3600) / 60)).padStart(2, '0')} de jeu. Ouvre ta story`, { view: 'recap', story: k, offset: -1 });
-      sent = true;
+      const mins = Math.round(secs / 60);
+      ready = [`Ton récap ${label[k]} est prêt`, `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')} de jeu. Ouvre ta story`, { view: 'recap', story: k, offset: -1 }];
     }
+    // Enregistré avant de prévenir : notify() écrit aussi dans prefs.json (boîte de notifications)
     p.recapSeen = seen;
     writePrefs(p);
+    if (ready) notify('recaps', ...ready);
   } catch { /* rien */ }
 }
 
@@ -793,6 +813,7 @@ function checkDisks() {
   try {
     const p = readPrefs();
     const last = p.diskAlerts || {};
+    const alerts = [];
     const DAY = 86400000;
     for (const d of extras.disks([...games.values()])) {
       if (!d.total) continue;
@@ -801,10 +822,12 @@ function checkDisks() {
       last[d.root] = Date.now();
       const old = [...games.values()].filter((g) => g.installed && g.sizeOnDisk && g.installDir && g.installDir.toUpperCase().startsWith(d.root) && (!g.lastPlayed || g.lastPlayed < Date.now() / 1000 - 180 * 86400));
       const gb = Math.round(old.reduce((s2, g) => s2 + g.sizeOnDisk, 0) / 1e9);
-      notify('storage', `Disque ${d.root.replace(/[\\/]+$/, '')} presque plein`, `${Math.round(d.free / 1e9)} Go libres${gb ? ` · ${gb} Go récupérables sur ${old.length} jeu${old.length > 1 ? 'x' : ''} pas lancé${old.length > 1 ? 's' : ''} depuis 6 mois` : ''}`, { view: 'storage' });
+      alerts.push([`Disque ${d.root.replace(/[\\/]+$/, '')} presque plein`, `${Math.round(d.free / 1e9)} Go libres${gb ? ` · ${gb} Go récupérables sur ${old.length} jeu${old.length > 1 ? 'x' : ''} pas lancé${old.length > 1 ? 's' : ''} depuis 6 mois` : ''}`, { view: 'storage' }]);
     }
+    if (!alerts.length) return;
     p.diskAlerts = last;
-    writePrefs(p);
+    writePrefs(p); // avant notify(), qui écrit aussi dans prefs.json
+    for (const a of alerts) notify('storage', ...a);
   } catch { /* rien */ }
 }
 
@@ -881,7 +904,7 @@ app.whenReady().then(() => {
   });
   setTimeout(checkRecaps, 20000);
   setInterval(checkRecaps, 6 * 3600 * 1000);
-  saves = new Saves({ dataDir: app.getPath('userData'), documents: app.getPath('documents'), getBackupDir: () => settings().backupDir });
+  saves = new Saves({ dataDir: app.getPath('userData'), documents: app.getPath('documents'), getBackupDir: () => settings().backupDir, getSteamPath: () => lib && lib.steamPath });
   const coversDir = dataFile('covers');
   itch = new ItchAccount({ dataDir: app.getPath('userData'), cacheFile: dataFile('itch-owned.json') });
   gog = new Gog({
@@ -1062,7 +1085,7 @@ app.whenReady().then(() => {
     // D'abord le cache local de Steam (sans clé), sinon l'API Web si une clé est configurée
     const local = lib.steamPath && lib.user.accountId ? gameinfo.localAchievements(lib.steamPath, lib.user.accountId, id) : null;
     if (local && local.total) {
-      const pct = await gameinfo.globalPercents(id);
+      const pct = (await gameinfo.globalPercents(id)) || {};
       for (const a of local.list) a.global = pct[a.id] ?? null;
       return local;
     }
