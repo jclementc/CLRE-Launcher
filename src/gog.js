@@ -5,7 +5,7 @@
 // lance en mode silencieux. Il s'enregistre dans le registre GOG, donc la synchro le voit tout seul.
 const fs = require('fs');
 const path = require('path');
-const { writeAtomic } = require('./fsutil');
+const { writeAtomic, removeAtomic } = require('./fsutil');
 const { Readable, Transform } = require('stream');
 const { pipeline } = require('stream/promises');
 const { execFile } = require('child_process');
@@ -31,6 +31,7 @@ class Gog {
     this.authFile = path.join(dataDir, 'gog-auth.bin');
     this.queueFile = path.join(dataDir, 'gog-queue.json');
     this.updatesFile = path.join(dataDir, 'gog-updates.json');
+    this.ownedFile = path.join(dataDir, 'gog-owned.json'); // dernière liste connue, pour démarrer hors ligne
     try { this.updates = JSON.parse(fs.readFileSync(this.updatesFile, 'utf8')) || {}; } catch { this.updates = {}; }
     this.getDir = getDir;
     this.onChange = onChange || (() => {});
@@ -72,7 +73,7 @@ class Gog {
   writeAuth(a) {
     this.auth = a;
     this.saving = this.saving.then(async () => {
-      if (!a) { try { fs.unlinkSync(this.authFile); } catch { /* déjà absent */ } return; }
+      if (!a) { removeAtomic(this.authFile); return; }
       const txt = JSON.stringify(a);
       writeAtomic(this.authFile, (await safeStorage.isAsyncEncryptionAvailable()) ? await safeStorage.encryptStringAsync(txt) : Buffer.from(txt));
     }).catch((e) => console.warn('GOG : jeton non enregistré :', e.message));
@@ -96,12 +97,18 @@ class Gog {
     await this.ready;
     if (!this.auth) throw Object.assign(new Error('Connecte ton compte GOG'), { code: 'nologin' });
     if (Date.now() < this.auth.expires) return this.auth.access;
+    // Plusieurs demandes en même temps : un seul renouvellement (le jeton de renouvellement ne sert qu'une fois)
+    if (!this.refreshing) this.refreshing = this.refreshToken().finally(() => { this.refreshing = null; });
+    return this.refreshing;
+  }
+  async refreshToken() {
     try {
       const t = await this.tokenRequest({ grant_type: 'refresh_token', refresh_token: this.auth.refresh });
       this.writeAuth({ ...this.auth, ...t });
       return t.access;
     } catch (e) {
-      if (/HTTP 4\d\d/.test(e.message)) { this.writeAuth(null); throw Object.assign(new Error('Ta connexion GOG a expiré, reconnecte-toi'), { code: 'nologin' }); }
+      // 400 / 401 : jeton refusé. Une limite de requêtes (429) ou une panne ne doit pas déconnecter le compte.
+      if (/HTTP 40[01]\b/.test(e.message)) { this.writeAuth(null); throw Object.assign(new Error('Ta connexion GOG a expiré, reconnecte-toi'), { code: 'nologin' }); }
       throw e;
     }
   }
@@ -123,7 +130,7 @@ class Gog {
     let username = '';
     try { username = (await this.api(`${EMBED}/userData.json`)).username || ''; } catch { /* pas grave */ }
     this.writeAuth({ ...t, username });
-    this.owned = null;
+    this.forgetOwned(); // autre compte possible
     await this.saving;
     return this.status();
   }
@@ -166,7 +173,12 @@ class Gog {
     });
   }
 
-  async logout() { await this.writeAuth(null); this.owned = null; return this.status(); }
+  forgetOwned() {
+    this.owned = null;
+    this.ownedAt = 0;
+    removeAtomic(this.ownedFile);
+  }
+  async logout() { await this.writeAuth(null); this.forgetOwned(); return this.status(); }
 
   // ---------- Bibliothèque ----------
   // Jeux Windows possédés sur le compte : [{ id, title }]. Garde le dernier résultat en cas d'échec.
@@ -183,7 +195,11 @@ class Gog {
       }
       this.owned = out;
       this.ownedAt = Date.now();
-    } catch { /* hors ligne : on garde l'ancienne liste */ }
+      try { writeAtomic(this.ownedFile, JSON.stringify(out)); } catch { /* cache facultatif */ }
+    } catch {
+      // Hors ligne : on garde l'ancienne liste, relue sur le disque au premier démarrage
+      if (!this.owned) { try { this.owned = JSON.parse(fs.readFileSync(this.ownedFile, 'utf8')); } catch { /* pas encore de liste */ } }
+    }
     return this.owned || [];
   }
 

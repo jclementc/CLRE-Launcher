@@ -148,7 +148,8 @@ async function openPlanner(key, editId) {
       dlg.close();
       refreshParties();
       if (state.route.view !== 'party') go({ view: 'party' });
-      toastUndo(`Soirée ${saved.name} planifiée · ${whenText(saved.time).toLowerCase()}`, () => { api.partyRemove(saved.id).then(refreshParties); });
+      // Annuler une modification remet la soirée d'avant ; annuler une création la supprime
+      toastUndo(`Soirée ${saved.name} ${ev ? 'modifiée' : 'planifiée'} · ${whenText(saved.time).toLowerCase()}`, () => { (ev ? api.partySave(ev) : api.partyRemove(saved.id)).then(refreshParties); });
     };
   });
 }

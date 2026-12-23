@@ -26,13 +26,14 @@ Le launcher trouve tout seul les jeux de chaque plateforme installée sur ton PC
 
 - **Une seule bibliothèque** : tri, filtres par plateforme, tag ou ambiance, et une recherche qui comprend « isac rebrth » ou « cs2 ».
 - **Une fiche par jeu** : temps de jeu, succès, durée de vie (HowLongToBeat), notes, trailer, captures.
+- **Tes visuels et tes noms** : jaquette, bannière, arrière-plan et logo depuis ton PC ou SteamGridDB, et jeux renommables.
 - **Installer tes jeux GOG et Epic sans leur launcher**, avec pause et reprise.
 - **Temps de jeu compté** pour toutes les plateformes, pas seulement Steam.
 - **Sauvegardes** copiées après chaque partie et restaurables en un clic.
 - **Récap et story** de ta semaine, de ton mois ou de ton année, exportable en vidéo.
 - **Performances** de chaque session : processeur, carte graphique, FPS.
 - **Mode canapé** jouable à la manette.
-- **18 thèmes**, et tu peux [créer les tiens](THEMES.md).
+- **19 thèmes**, et tu peux [créer les tiens](THEMES.md).
 
 <table>
 <tr>
@@ -49,11 +50,11 @@ Le launcher trouve tout seul les jeux de chaque plateforme installée sur ton PC
 </tr>
 </table>
 
-<img src="docs/screens/themes.jpg" alt="Neuf des dix-huit thèmes">
+<img src="docs/screens/themes.jpg" alt="Neuf des dix-neuf thèmes">
 
 ## Tes données restent chez toi
 
-Le launcher lit les fichiers que chaque plateforme garde sur ton PC. Rien n'est envoyé vers un serveur à nous : il ne contacte que des services publics (Steam, GOG, Epic, HowLongToBeat…). Un compte n'est demandé que pour installer un jeu GOG ou Epic.
+Le launcher lit les fichiers que chaque plateforme garde sur ton PC. Rien n'est envoyé vers un serveur à nous : il ne contacte que des services publics (Steam, GOG, Epic, HowLongToBeat…). Un compte n'est demandé que pour installer un jeu GOG ou Epic. Les clés Steam, itch.io et SteamGridDB sont facultatives.
 
 ## Développer
 
@@ -69,11 +70,11 @@ npm start
 npm run dist
 ```
 
-`npm run dist` construit `dist/CLRE-Launcher.exe`.
+`npm run dist` construit `dist/CLRE-Launcher.exe`. `npm test` lance les tests.
 
 ## En savoir plus
 
-Le [guide complet](docs/GUIDE.md) détaille chaque fonction, les réglages, les raccourcis, les options à configurer (clé Steam, Discord, FPS) et les limites connues.
+Le [guide complet](docs/GUIDE.md) détaille chaque fonction, les réglages, les raccourcis, les options à configurer (clés Steam, itch.io et SteamGridDB, FPS) et les limites connues.
 
 ## Licence
 

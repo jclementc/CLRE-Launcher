@@ -8,6 +8,9 @@ const { readVdf, get, libraryFolders } = require('./steam');
 
 const now = () => Math.floor(Date.now() / 1000);
 
+// Trou entre deux relevés (en secondes) au-delà duquel on considère que le PC était en veille
+const SLEEP_GAP = 120;
+
 // ---------- Sessions de jeu ----------
 class Sessions {
   constructor(file) {
@@ -23,12 +26,14 @@ class Sessions {
     let changed = false; // une session commence ou se termine : on enregistre tout de suite
     for (const key of runningKeys) {
       let s = this.open.get(key);
+      // Le PC sort de veille avec le jeu ouvert : la partie s'arrête au dernier relevé, une autre commence
+      if (s && t - s.end > SLEEP_GAP) { this.open.delete(key); s = null; }
       if (!s) { s = { key, name: names[key] || key, start: t, end: t }; this.list.push(s); this.open.set(key, s); changed = true; }
       s.end = t;
     }
     for (const [key, s] of this.open) {
       if (runningKeys.includes(key)) continue;
-      s.end = t;
+      if (t - s.end <= SLEEP_GAP) s.end = t;
       this.open.delete(key);
       changed = true;
     }
@@ -114,6 +119,17 @@ function steamDownloads(steamPath) {
   return out;
 }
 
+// Le jeu est-il installé en entier ? (manifeste présent et marqué FULLY_INSTALLED)
+function steamInstalled(steamPath, appid) {
+  if (!steamPath) return false;
+  return steamFolders(steamPath).some((folder) => {
+    try {
+      const st = get(readVdf(path.join(folder, 'steamapps', `appmanifest_${Number(appid)}.acf`)), 'AppState');
+      return !!st && (Number(st.StateFlags || 0) & SF.FULLY_INSTALLED) !== 0;
+    } catch { return false; }
+  });
+}
+
 // ---------- Captures Steam ----------
 function steamScreenshots(steamPath, accountId, appid) {
   const dir = path.join(steamPath, 'userdata', String(accountId), '760', 'remote', String(appid), 'screenshots');
@@ -140,7 +156,8 @@ async function cached(key, ttlSec, fn) {
   const hit = cache.get(key);
   if (hit && hit.t > now() - ttlSec) return hit.v;
   const v = await fn();
-  cache.set(key, { t: now(), v });
+  // Une erreur n'est retenue que 30 s : la panne passée, on n'attend pas toute la durée du cache
+  cache.set(key, { t: v && v.error ? now() - ttlSec + Math.min(30, ttlSec) : now(), v });
   return v;
 }
 
@@ -172,7 +189,7 @@ async function news(appid, count = 5) {
 // ---------- Succès (clé requise) ----------
 async function achievements(apiKey, steamId, appid) {
   if (!apiKey) return { error: 'nokey' };
-  return cached(`ach:${appid}`, 300, async () => {
+  return cached(`ach:${steamId}:${appid}`, 300, async () => {
     const base = 'https://api.steampowered.com';
     const [pr, sr, gr] = await Promise.all([
       fetch(`${base}/ISteamUserStats/GetPlayerAchievements/v1/?key=${encodeURIComponent(apiKey)}&steamid=${steamId}&appid=${appid}&l=french`),
@@ -202,7 +219,7 @@ async function achievements(apiKey, steamId, appid) {
 // ---------- Amis (clé requise) ----------
 async function friends(apiKey, steamId) {
   if (!apiKey) return { error: 'nokey' };
-  return cached('friends', 60, async () => {
+  return cached(`friends:${steamId}`, 60, async () => {
     const base = 'https://api.steampowered.com/ISteamUser';
     const fr = await fetch(`${base}/GetFriendList/v1/?key=${encodeURIComponent(apiKey)}&steamid=${steamId}&relationship=friend`);
     if (fr.status === 401) return { error: 'Ta liste d’amis est privée : rends-la visible dans tes paramètres de confidentialité Steam' };
@@ -222,7 +239,7 @@ async function friends(apiKey, steamId) {
 
 // ---------- Liste de souhaits + promos (sans clé) ----------
 async function wishlist(steamId) {
-  return cached('wishlist', 900, async () => {
+  return cached(`wishlist:${steamId}`, 900, async () => {
     const r = await fetch(`https://api.steampowered.com/IWishlistService/GetWishlist/v1/?steamid=${steamId}`);
     if (!r.ok) return { error: `Liste de souhaits indisponible (HTTP ${r.status})` };
     const items = ((await r.json()).response || {}).items || [];
@@ -271,4 +288,4 @@ function disks(games) {
   }).sort((a, b) => a.root.localeCompare(b.root));
 }
 
-module.exports = { Sessions, steamDownloads, steamScreenshots, screenshotApps, news, achievements, friends, wishlist, disks };
+module.exports = { SLEEP_GAP, Sessions, steamDownloads, steamInstalled, steamScreenshots, screenshotApps, news, achievements, friends, wishlist, disks };

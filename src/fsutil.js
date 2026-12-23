@@ -40,4 +40,9 @@ function readJsonSafe(file, fallback) {
   try { return JSON.parse(fs.readFileSync(`${file}.bak`, 'utf8')); } catch { return fallback; }
 }
 
-module.exports = { writeAtomic, writeJsonAtomic, readJsonSafe };
+// Supprime un fichier écrit par writeAtomic, avec sa copie .bak (jeton de connexion : rien ne doit rester)
+function removeAtomic(file) {
+  for (const f of [file, `${file}.bak`]) { try { fs.unlinkSync(f); } catch { /* déjà absent */ } }
+}
+
+module.exports = { removeAtomic, writeAtomic, writeJsonAtomic, readJsonSafe };

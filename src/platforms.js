@@ -90,14 +90,20 @@ function loadCustom(list = []) {
 // ---------- Visuels ----------
 const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
+// Magasin en panne ou trop sollicité : ce n'est pas « visuel introuvable », il faudra réessayer
+function mustRetry(r) {
+  if ([403, 429].includes(r.status) || r.status >= 500) throw Object.assign(new Error(`HTTP ${r.status}`), { busy: true });
+}
 async function steamArtByName(name) {
   const r = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&l=french&cc=FR`);
+  mustRetry(r);
   if (!r.ok) return null;
   const items = ((await r.json()).items || []).filter((i) => i.type === 'app');
   const hit = items.find((i) => norm(i.name) === norm(name)) || items.find((i) => norm(i.name).startsWith(norm(name)));
   if (!hit) return null;
   const input = { ids: [{ appid: hit.id }], context: { language: 'french', country_code: 'FR' }, data_request: { include_assets: true, include_basic_info: true } };
   const r2 = await fetch(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`);
+  mustRetry(r2);
   const item = r2.ok ? (((await r2.json()).response || {}).store_items || [])[0] : null;
   const a = (item && item.assets) || {};
   const fmt = a.asset_url_format || `steam/apps/${hit.id}/\${FILENAME}`;
@@ -112,6 +118,7 @@ async function steamArtByName(name) {
 
 async function gogArt(id) {
   const r = await fetch(`https://api.gog.com/v2/games/${id}?locale=fr-FR`);
+  if (r.status !== 403) mustRetry(r);
   if (!r.ok) return null;
   const j = await r.json();
   const l = j._links || {};
@@ -141,10 +148,16 @@ async function resolveArt(games, cache) {
   let changed = false;
   for (const g of games) {
     if (cache[g.key]) continue;
+    // Jeux itch.io possédés mais pas installés : ils ont leur jaquette itch, et un seul bundle peut en
+    // compter plus de mille. Pas de recherche Steam pour eux.
+    if (g.store === 'itch' && !g.installed) continue;
     try {
-      cache[g.key] = (g.store === 'gog' ? await gogArt(g.platformId) : null) || (await steamArtByName(g.name)) || { art: {} };
+      cache[g.key] = (g.store === 'gog' ? await gogArt(g.platformId) : null) || (await steamArtByName(g.originalName || g.name)) || { art: {} };
       changed = true;
-    } catch { /* hors ligne : on réessaiera au prochain lancement */ }
+    } catch (e) {
+      if (e.busy) break; // inutile d'insister : on reprendra à la prochaine synchro
+      /* hors ligne : on réessaiera au prochain lancement */
+    }
   }
   return changed;
 }

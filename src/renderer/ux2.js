@@ -129,6 +129,8 @@ function autoSavePrefs(form, now) {
     if (f.get('steamId') && state.lib && f.get('steamId') !== state.lib.user.id64) { patch.steamId = f.get('steamId'); resync = true; }
     if (f.get('apiKey')) { patch.apiKey = String(f.get('apiKey')).trim(); resync = true; form.querySelector('[name="apiKey"]').value = ''; }
     if (f.get('clearKey')) { patch.apiKey = null; resync = true; }
+    if (f.get('sgdbKey')) { patch.sgdbKey = String(f.get('sgdbKey')).trim(); form.querySelector('[name="sgdbKey"]').value = ''; }
+    if (f.get('clearSgdbKey')) patch.sgdbKey = null;
     await api.setPrefs(patch);
     if (state.prefs) state.prefs.settings = { ...(state.prefs.settings || {}), ...patch.settings };
     if (typeof applyLook === 'function') applyLook();
@@ -150,6 +152,27 @@ new MutationObserver(() => {
   form.addEventListener('input', (e) => { if (e.target.id !== 'prefs-q' && e.target.type !== 'password' && e.target.tagName === 'INPUT' && e.target.type === 'text') autoSavePrefs(form); });
   form.addEventListener('focusout', (e) => { if (e.target.name === 'apiKey' && e.target.value) autoSavePrefs(form, true); });
   form.addEventListener('click', (e) => { if (e.target.closest('[data-close-prefs]')) { e.preventDefault(); dlg.close(); } });
+  // boutons « Supprimer la clé enregistrée » : action immédiate, plus de case à cocher
+  form.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-clear-key]');
+    if (!btn) return;
+    const isSteam = btn.dataset.clearKey === 'steam'
+    const input = form.querySelector(isSteam ? '[name="apiKey"]' : '[name="sgdbKey"]');
+    btn.disabled = true;
+    try {
+      await api.setPrefs(isSteam ? { apiKey: null } : { sgdbKey: null });
+      if (state.prefs) { if (isSteam) { state.prefs.hasApiKey = false; state.prefs.apiKey = ''; } else { state.prefs.hasSgdbKey = false; state.prefs.sgdbKey = '' } }
+      if (input) { input.value = ''; input.placeholder = isSteam ? 'Colle ta clé ici' : 'Colle ta clé API ici'; }
+      (btn.closest('.row') || btn).remove();
+      if (isSteam) { for (const k of ['friends', 'wishlist']) delete state.cache[k]; state.cache.ach = {}; sync(true); }
+      toast('Clé supprimée');
+      render({ quiet: true });
+    } catch (err) {
+      btn.disabled = false;
+      console.error('[PREFS] clear key failed:', err);
+      toast('Impossible de supprimer la clé');
+    }
+  });
   // Les dossiers choisis (sauvegardes, PresentMon) remplissent des champs cachés : on enregistre aussi à la fermeture
   dlg.addEventListener('close', () => { if (form.isConnected) autoSavePrefs(form, true); }, { once: true });
   // Les boutons de couleur d'accent et de thème posent des valeurs sans « change » natif : on écoute les clics aussi
@@ -161,6 +184,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const _goU = go;
 // eslint-disable-next-line no-global-assign
 go = function (route, push = true) {
+  if (route && route.view === 'launcher-update') { openLauncherUpdate(); return; } // notification « nouvelle version »
   if (reduce || !document.startViewTransition) return _goU(route, push);
   // La route change tout de suite (le reste du code peut la lire), seul l'affichage est animé
   const c = document.getElementById('content');
@@ -189,6 +213,17 @@ bell.title = 'Notifications';
 bell.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="badge" hidden></span>';
 const right = document.querySelector('.topbar-right');
 right.insertBefore(bell, right.querySelector('[data-act="couch"]'));
+// Bouton « Mettre à jour », seulement quand une nouvelle version du launcher existe
+const upBtn = document.createElement('button');
+upBtn.type = 'button';
+upBtn.className = 'btn btn-light up-btn';
+upBtn.textContent = 'Mettre à jour';
+upBtn.hidden = true;
+right.insertBefore(upBtn, bell);
+upBtn.addEventListener('click', () => openLauncherUpdate());
+const showUpdate = (u) => { upBtn.hidden = !u; if (u) upBtn.title = `CLRE-Launcher ${u.latest} est disponible`; };
+api.onLauncherUpdate(showUpdate);
+api.foundUpdate().then(showUpdate).catch(() => {});
 const seenKey = () => Number(state.local.inboxSeen || 0);
 function updateBell() {
   unread = inbox.filter((x) => x.t > seenKey()).length;
@@ -198,7 +233,7 @@ function updateBell() {
 }
 api.inboxGet().then((l) => { inbox = l || []; updateBell(); }).catch(() => {});
 api.onInbox((item) => { inbox = [item, ...inbox].slice(0, 50); updateBell(); });
-const KIND_ICON = { downloads: ICONS.download, promos: ICONS.bag || ICONS.heart, friends: ICONS.heart, updates: ICONS.download, storage: ICONS.disk || ICONS.drive, recaps: ICONS.recap || ICONS.star, party: ICONS.party || ICONS.star };
+const KIND_ICON = { launcher: ICONS.update, downloads: ICONS.download, promos: ICONS.bag || ICONS.heart, friends: ICONS.heart, updates: ICONS.download, storage: ICONS.disk || ICONS.drive, recaps: ICONS.recap || ICONS.star, party: ICONS.party || ICONS.star };
 function toggleInbox() {
   const open = document.getElementById('inbox');
   if (open) { open.remove(); return; }

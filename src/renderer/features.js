@@ -161,11 +161,12 @@ VIEWS.storage = () => {
     <img src="${esc(g.art.header)}" alt="" loading="lazy"><span class="t"><span>${esc(g.name)}</span></span>
     <span class="m">${fmtSize(g.sizeOnDisk)}</span><span class="m">${g.lastPlayed ? fmtRel(g.lastPlayed) : 'Jamais lancé'}</span><span class="m">${esc(storeOf(g))}</span>
     <span>${['steam', 'epic', 'gog'].includes(g.store) ? `<button type="button" class="btn btn-ghost" data-act="uninstall" data-id="${g.key}">Désinstaller</button>` : ''}</span></div>`;
+  const share = (n, total) => (total ? Math.min(100, (n / total) * 100) : 0); // disque débranché : taille inconnue
   return `<div class="toolbar"><div class="stack-6"><h1>Stockage</h1><span class="sub">${inst.length} jeux installés · ${fmtSize(inst.reduce((s, g) => s + g.sizeOnDisk, 0))}</span></div></div>
     ${Array.isArray(disks) ? `<div class="disks">${disks.map((d) => {
       const other = Math.max(0, d.total - d.free - d.used);
-      return `<div class="disk"><div class="disk-head"><span class="t">Disque ${esc(d.root.replace('\\', ''))}</span><span class="m">${fmtSize(d.free)} libres sur ${fmtSize(d.total)}</span></div>
-        <div class="disk-bar"><span class="games" style="width:${(d.used / d.total) * 100}%"></span><span class="other" style="width:${(other / d.total) * 100}%"></span></div>
+      return `<div class="disk"><div class="disk-head"><span class="t">Disque ${esc(d.root.replace('\\', ''))}</span><span class="m">${d.total ? `${fmtSize(d.free)} libres sur ${fmtSize(d.total)}` : 'Disque débranché'}</span></div>
+        <div class="disk-bar"><span class="games" style="width:${share(d.used, d.total)}%"></span><span class="other" style="width:${share(other, d.total)}%"></span></div>
         <div class="legend"><span><i class="games"></i>Jeux · ${fmtSize(d.used)}</span><span><i class="other"></i>Autres fichiers · ${fmtSize(other)}</span></div></div>`;
     }).join('')}</div>` : loading()}
     ${old.length ? `<section class="stack"><div class="stack-6"><h2 class="section">À libérer</h2><p class="section-sub">${old.length} jeu${old.length > 1 ? 'x' : ''} pas lancé${old.length > 1 ? 's' : ''} depuis 6 mois · ${fmtSize(free)} récupérables</p></div><div class="list">${old.map(row).join('')}</div></section>` : ''}

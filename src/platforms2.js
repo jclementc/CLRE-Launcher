@@ -33,7 +33,7 @@ async function uninstallEntries() {
       if (m && cur) cur[m[1]] = m[2].trim();
     }
   }
-  uninstallCache = { t: Date.now(), list: out };
+  if (out.length) uninstallCache = { t: Date.now(), list: out }; // registre illisible : on ne retient pas le vide
   return out;
 }
 
@@ -144,6 +144,8 @@ function loadXbox() {
   return new Promise((resolve) => {
     if (Date.now() - xboxCache.t < 10 * 60 * 1000) return resolve(xboxCache.list);
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PS_XBOX], { windowsHide: true, timeout: 30000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
+      // PowerShell en échec ou trop lent : on garde la dernière liste connue
+      if (err) return resolve(xboxCache.list);
       let raw = [];
       try { raw = JSON.parse(stdout || '[]'); } catch { raw = []; }
       if (!Array.isArray(raw)) raw = [raw];

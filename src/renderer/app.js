@@ -491,7 +491,7 @@ function viewList() {
         <span class="m">${g.playtime ? fmtPlaytime(g.playtime) : '—'}</span>
         <span class="m">${g.lastPlayed ? fmtRel(g.lastPlayed) : '—'}</span>
         <span class="m">${g.installed ? fmtSize(g.sizeOnDisk) : 'Non installé'}</span>
-        <span>${g.installed ? `<button type="button" class="btn btn-ghost" data-act="play" data-id="${g.key}">Jouer</button>` : `<button type="button" class="btn btn-ghost" data-act="install" data-id="${g.key}">Installer</button>`}</span>
+        <span>${g.installed ? `<button type="button" class="btn btn-ghost" data-act="play" data-id="${g.key}">Jouer</button>` : g.managed ? `<button type="button" class="btn btn-ghost" data-act="play" data-id="${g.key}">Ouvrir</button>` : `<button type="button" class="btn btn-ghost" data-act="install" data-id="${g.key}">Installer</button>`}</span>
       </div>`).join('')}</div>`;
   }
   return toolbar + activity + `<div class="grid">${list.map((g) => coverCard(g, sort === 'size' && g.installed ? fmtSize(g.sizeOnDisk) : undefined)).join('')}</div>`;
@@ -711,7 +711,7 @@ async function openSettings() {
       <input name="apiKey" type="password" placeholder="${prefs.hasApiKey ? esc(prefs.apiKey) + ' (enregistrée)' : 'Colle ta clé ici'}" autocomplete="off">
       <small>Sans clé, tu vois les jeux installés et ceux déjà lancés sur ce PC. Avec une clé, tu vois <strong>tous</strong> les jeux que tu possèdes, même jamais lancés. Elle se crée sur <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">steamcommunity.com/dev/apikey</a> et reste sur ton PC.</small>
     </label>
-    ${prefs.hasApiKey ? `<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" name="clearKey"> Supprimer la clé enregistrée</label>` : ''}
+    ${prefs.hasApiKey ? `<div class="actions"><button type="button" class="btn btn-ghost" data-clear-key="steam">Supprimer la clé enregistrée</button></div>` : ''}
     ${lib && lib.apiError ? `<div class="note err">Web API : ${esc(lib.apiError)}</div>` : ''}
     ${settingsSystem(prefs)}
     ${lib ? `<div class="note">Steam : ${esc(lib.steamPath)}<br>Dernière synchro : ${new Date(lib.syncedAt).toLocaleTimeString('fr-FR')}</div>` : ''}
@@ -729,6 +729,8 @@ async function openSettings() {
     if (f.get('steamId')) patch.steamId = f.get('steamId');
     if (f.get('apiKey')) patch.apiKey = String(f.get('apiKey')).trim();
     if (f.get('clearKey')) patch.apiKey = null;
+    if (f.get('sgdbKey')) patch.sgdbKey = String(f.get('sgdbKey')).trim();
+    if (f.get('clearSgdbKey')) patch.sgdbKey = null;
     patch.system = { closeToTray: !!f.get('closeToTray'), shortcut: !!f.get('shortcut'), autostart: !!f.get('autostart') };
     patch.settings = readExtraSettings(f);
     await api.setPrefs(patch);
@@ -744,7 +746,7 @@ async function doAction(act, id, el) {
   const g = id ? byId(id) : null;
   switch (act) {
     case 'play':
-      api.play(id);
+      api.play(id).then((r) => { if (r && r.error) toast(r.error); }).catch((e) => toast(cleanErr(e)));
       toast(g && g.needsUpdate ? `Mise à jour de ${g.name} via ${storeOf(g)}…` : `Lancement de ${g ? g.name : 'du jeu'}…`);
       break;
     case 'install': api.install(id); toast(`Installation de ${g ? g.name : 'du jeu'} demandée à ${g ? storeOf(g) : 'Steam'}`); break;
@@ -837,9 +839,9 @@ $('#search').addEventListener('input', (e) => {
   }, 120);
 });
 $('#search').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || !state.search) return;
-  const q = state.search.toLowerCase();
-  const hit = games().find((g) => g.name.toLowerCase().includes(q));
+  if (e.key !== 'Enter') return;
+  // Même recherche que la page de résultats : Entrée ouvre le premier jeu affiché
+  const hit = searchGames(games(), e.target.value)[0];
   if (hit) go({ view: 'game', id: hit.key });
 });
 

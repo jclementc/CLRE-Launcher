@@ -49,6 +49,7 @@
 .group-title { padding: 16px 0 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .prefs-fs { all: unset; display: contents; }
 .prefs-form .row { position: relative; display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 48px; padding: 12px 0; margin: 0; font-size: 13px; color: var(--text); }
+.prefs-form .row.row-off { display: none !important; } /* ligne masquée par le code (ex. clé itch.io une fois connecté) */
 .prefs-form .row + .row::before, .group > .row-note::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--line); }
 .row-label { flex: 1 1 auto; min-width: 180px; line-height: 20px; }
 .row-help { flex-basis: 100%; order: 3; margin: 0; font-size: 12px; line-height: 16px; color: var(--text-2); }

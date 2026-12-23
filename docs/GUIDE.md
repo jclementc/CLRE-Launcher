@@ -4,7 +4,7 @@ Un launcher de jeux pour Windows qui réunit toute ta bibliothèque au même end
 
 Il lit directement les fichiers que chaque plateforme garde sur ton PC : pour tout afficher et lancer, tu n'as aucun compte à connecter, et tes données restent sur ta machine.
 
-Il sait aussi **installer tes jeux GOG et Epic sans GOG Galaxy ni le Epic Games Launcher**. Là, et seulement là, il faut connecter ton compte GOG ou Epic.
+Il sait aussi **installer tes jeux GOG et Epic sans GOG Galaxy ni le Epic Games Launcher**. Là, il faut connecter ton compte GOG ou Epic. Une clé itch.io, facultative, ajoute aussi tous tes jeux itch.io.
 
 ---
 
@@ -77,10 +77,10 @@ Ton mot de passe n'est jamais vu par le launcher : il ne garde qu'un jeton de co
 | **Battle.net** | Jeux Blizzard installés | Client Battle.net | Mesuré par CLRE |
 | **Riot** | League of Legends, VALORANT, Legends of Runeterra, 2XKO | Riot Client | Mesuré par CLRE |
 | **Amazon Games** | Jeux installés | `amazon-games://` | Mesuré par CLRE |
-| **itch.io** | Jeux installés avec l'app itch | Exécutable du jeu | Mesuré par CLRE |
+| **itch.io** | Jeux installés avec l'app itch, et tous tes jeux avec une clé API | Exécutable du jeu | Mesuré par CLRE |
 | **Ajoutés à la main** | N'importe quel `.exe`, `.lnk`, `.bat` ou `.url` | Directement | Mesuré par CLRE |
 
-Chaque jeu porte un petit picto de sa plateforme sur sa jaquette. Les jaquettes manquantes sont cherchées automatiquement (API GOG ou magasin Steam), puis gardées en cache.
+Chaque jeu porte un petit picto de sa plateforme sur sa jaquette. Les jaquettes manquantes sont cherchées automatiquement (API GOG ou magasin Steam), puis gardées en cache. Tu peux aussi [les choisir toi-même](#visuels-et-nom-dun-jeu).
 
 > Pour les jeux hors Steam, le launcher compte le temps de jeu lui-même en surveillant le processus du jeu. Il faut donc que CLRE-Launcher soit ouvert (même réduit dans la barre des tâches) pendant que tu joues.
 
@@ -91,6 +91,8 @@ Chaque jeu porte un petit picto de sa plateforme sur sa jaquette. Les jaquettes 
 ### Barre du haut
 - **Magasin / Bibliothèque / Amis** : les trois grandes sections.
 - **Rechercher** (`Ctrl K`) : par nom, studio ou éditeur.
+- **Mettre à jour** : n'apparaît que si une nouvelle version du launcher existe.
+- **Notifications** (cloche) : les 50 dernières, même si Windows ne les a pas affichées.
 - **Mode canapé** (icône manette) : interface agrandie, pilotable à la manette.
 - **Resynchroniser** : relit toutes les plateformes. Ça se fait aussi tout seul dès que Steam ou Epic change quelque chose.
 - **Compte et réglages** (rond à droite).
@@ -105,6 +107,7 @@ Chaque jeu porte un petit picto de sa plateforme sur sa jaquette. Les jaquettes 
 - **Sauvegardes** : copies de sécurité des sauvegardes de tes jeux.
 - **Journal** : ta vie de joueur, jour par jour.
 - **Vitrine** : tes succès les plus rares.
+- **Soirées** : tes soirées jeu prévues, avec un rappel.
 - **Progression** : À faire, En cours, Terminé, Abandonné.
 - **Mes collections**, **Plateformes** et **Collections Steam**.
 - **Ajouter un jeu** (en bas).
@@ -114,7 +117,7 @@ Chaque jeu porte un petit picto de sa plateforme sur sa jaquette. Les jaquettes 
 - **Annuler** : après masquer, favori, statut ou collection, un bouton « Annuler » reste 5 secondes.
 - **Recherche tolérante** : fautes de frappe (« isac rebrth »), sigles (« cs2 », « botw »), studio, tags.
 - **Retour** : revenir d'une fiche te remet au même endroit de la liste.
-- **Premier lancement guidé** : plateformes trouvées, thème et accent, options.
+- **Premier lancement guidé** : plateformes trouvées, thème, options.
 - **Pages vides utiles** et **erreurs claires** (hors ligne, service indisponible) avec un bouton pour réessayer ; bandeau « Hors ligne » quand la connexion tombe.
 
 ### Listes de jeux
@@ -157,7 +160,7 @@ Juste en dessous, une ligne de chiffres :
 - **Progression** : ton statut et une note perso.
 - **Durée de vie** : trois barres (histoire, avec les extras, 100 %) remplies selon ton temps de jeu, et le temps qu'il te reste.
 - **Mes collections**.
-- **Lancement** : options de lancement, raccourci sur le Bureau, jaquette perso, masquer le jeu.
+- **Lancement** : options de lancement, raccourci sur le Bureau, renommer le jeu, personnaliser les visuels, masquer le jeu.
 - **Informations** : studio, éditeur, sortie, manette, emplacement.
 
 ---
@@ -178,6 +181,11 @@ Juste en dessous, une ligne de chiffres :
 - **Rappel de pause** automatique, toutes les 2 h par défaut (réglable).
 - Ça fonctionne avec les jeux en mode **fenêtré sans bordure**. En plein écran exclusif, Windows le cache.
 
+### Réticule
+- `Ctrl Alt X` affiche un réticule au centre du jeu. Il revient ensuite tout seul dans les jeux où tu l'as activé.
+- Forme (croix, T, point, cercle), couleur, taille, écart, contour et opacité se règlent dans **Réglages, En jeu**.
+- Rien n'est injecté dans le jeu, mais vérifie les règles des jeux compétitifs. Comme les infos en jeu, il ne s'affiche pas en plein écran exclusif.
+
 ### Succès
 - Lus directement dans les fichiers de Steam, **sans clé API**, pour tous les jeux que tu as déjà lancés.
 - Le **% de joueurs** qui possèdent chaque succès vient des statistiques mondiales Steam.
@@ -191,10 +199,10 @@ Juste en dessous, une ligne de chiffres :
 
 ### Récap et story
 - **Récap** de la semaine, du mois ou de l'année : temps total, jeu le plus joué, série de jours, jour et moment préférés. Exportable en image.
-- **Story** (bouton « Voir ma story ») : jusqu'à 9 pages animées au format vertical.
+- **Story** (bouton « Voir ma story ») : jusqu'à 9 pages animées en 16:9.
   - Tu les fais défiler en cliquant à gauche ou à droite, ou avec les flèches.
   - Pages : temps total comparé à la période d'avant, jeu n°1, top 5, rythme, plus longue session, succès débloqués et le plus rare, nouveaux jeux, ton profil de joueur (« Le fidèle », « Le noctambule », « Le marathonien »…), et un résumé.
-  - **Exporter en vidéo** : 1080×1920, en MP4 (ou WebM), prête pour TikTok ou Instagram.
+  - **Exporter en vidéo** : 1920×1080, en MP4 (ou WebM).
   - **Image de cette page** : la page affichée en PNG.
 - Une notification te prévient quand le récap de la semaine, du mois ou de l'année est prêt.
 
@@ -212,7 +220,7 @@ Pendant chaque partie, un relevé toutes les 5 secondes. Sur la fiche, tu retrou
 | Températures processeur et carte graphique | LibreHardwareMonitor ouvert |
 
 ### Sauvegardes de jeux
-- Reconnaît les sauvegardes de plus de 140 de tes jeux grâce à la base communautaire Ludusavi, mise à jour chaque semaine.
+- Retrouve les sauvegardes de tes jeux grâce à la base communautaire Ludusavi, mise à jour chaque semaine.
 - **Copie automatique** à la fin de chaque partie. Le launcher garde 10 copies par jeu.
 - **Restauration** en un clic, avec une copie de sécurité de l'état actuel juste avant.
 - Dossier par défaut : `Documents\CLRE-Launcher\Sauvegardes`. Mets-le dans OneDrive ou Google Drive pour retrouver tes sauvegardes sur un autre PC.
@@ -232,19 +240,26 @@ Chaque type s'active ou se coupe séparément dans les réglages :
 - ami qui lance un jeu que tu as (clé API requise) ;
 - mise à jour d'un jeu « En cours » ;
 - disque presque plein (une fois par jour au maximum) ;
+- soirée jeu qui approche ;
 - récap prêt.
+
+Une nouvelle version du launcher est aussi annoncée, une seule fois par version (réglage dans **Mises à jour et données**).
 
 ### Organisation
 - **Progression** : À faire, En cours, Terminé, Abandonné, plus une note perso.
 - **Favoris**, **Mes collections** et **Collections Steam**.
 - **Jeux masqués** : ils disparaissent des listes, et tu les retrouves dans une section dédiée.
-- **Jaquette perso** pour n'importe quel jeu.
+
+### Visuels et nom d'un jeu
+- **Personnaliser les visuels** (fiche du jeu ou clic droit, « Visuels… ») : jaquette, bannière, arrière-plan et logo, depuis une image de ton PC ou depuis [SteamGridDB](https://www.steamgriddb.com) (clé gratuite, voir la configuration plus bas).
+- **Remplir avec les plus populaires** prend d'un coup le visuel le plus populaire de chaque type. Ceux que tu as déjà choisis sont conservés.
+- **Renommer le jeu** : seul le nom affiché change. Temps de jeu, collections et sauvegardes restent liés au jeu, et tu peux revenir au nom d'origine.
 
 ### Mode canapé
 Interface agrandie, sans barre latérale, pilotable à la manette. Elle s'ouvre avec le bouton Start ou l'icône manette.
 
 ### Discord
-Ton profil Discord affiche « Joue à … » pour tous tes jeux, quelle que soit la plateforme (voir la configuration plus bas).
+Ton profil Discord affiche « Joue à … » pour tous tes jeux, quelle que soit la plateforme. Rien à configurer ; ça se coupe dans **Réglages, Discord**.
 
 ---
 
@@ -254,22 +269,24 @@ Ouvre-les avec le rond en haut à droite (« Compte et réglages »).
 
 - **Compte Steam** : choix du compte si plusieurs utilisent ce PC, et clé Steam Web API (optionnelle).
 - **GOG** et **Epic Games** : connexion du compte, et dossier où installer les jeux.
-- **Système** :
+- **itch.io** : clé API pour voir tous tes jeux itch.io.
+- **Général** :
   - garder le launcher dans la barre des tâches à la fermeture ;
   - le raccourci `Ctrl Alt L` ;
-  - le démarrage avec Windows (version `.exe` seulement).
+  - le démarrage avec Windows (version `.exe` seulement) ;
+  - la clé SteamGridDB.
 - **Apparence** :
-  - couleur d'accent ;
-  - thème Sombre, Clair ou Comme Windows ;
-  - taille des jaquettes.
-- **Effets** : bannières vivantes, et couleur de l'interface qui suit le jeu.
-- **Notifications Windows** : chaque type séparément.
-- **Infos en jeu** : affichage avec `Ctrl Alt O` et fréquence du rappel de pause.
-- **Performances** : emplacement de PresentMon pour les FPS.
-- **Sauvegardes de jeux** : dossier de destination et copie automatique.
-- **Statut Discord** : ID de l'application Discord.
-- **Mises à jour du launcher** : dépôt GitHub à surveiller.
-- **Mes données** : export et import.
+  - thème, avec ses jeux de couleurs et ses options ;
+  - catalogue de thèmes de la communauté, et import d'un `.zip` ([créer un thème](../THEMES.md)) ;
+  - taille des jaquettes ;
+  - bannières vivantes, et couleur de l'interface qui suit le jeu.
+- **Notifications** : chaque type séparément.
+- **En jeu** : infos avec `Ctrl Alt O`, rappel de pause, réticule, et emplacement de PresentMon pour les FPS.
+- **Sauvegardes** : dossier de destination et copie automatique.
+- **Discord** : statut « Joue à … », et ID d'une autre application Discord si tu veux la tienne.
+- **Mises à jour et données** : recherche d'une nouvelle version au démarrage, export et import de tes données.
+
+Si un thème rend l'interface illisible : clic droit sur l'icône de la barre des tâches, **Revenir au thème par défaut**, ou lance `CLRE-Launcher.exe --safe-mode`.
 
 ---
 
@@ -283,9 +300,15 @@ Tout le reste marche sans rien faire. Ces options sont facultatives.
 
 Elle débloque la liste d'amis en ligne, les notifications « un ami joue à… » et les succès des jeux jamais lancés sur ce PC.
 
-### Statut Discord
-1. Va sur https://discord.com/developers/applications, puis crée une application nommée **CLRE-Launcher**.
-2. Copie son **Application ID** et colle-le dans **Réglages, Statut Discord**.
+### Clé itch.io (tous tes jeux itch.io)
+1. Crée une clé sur https://itch.io/user/settings/api-keys.
+2. Colle-la dans **Réglages, itch.io**, puis clique sur **Connecter**.
+
+Tes jeux achetés, réclamés ou reçus dans un bundle apparaissent alors dans la bibliothèque. La clé est chiffrée par Windows et sert seulement à lire cette liste. L'installation passe par l'app itch, ou par la page du jeu si tu ne l'as pas.
+
+### Clé SteamGridDB (visuels en ligne)
+1. Crée un compte gratuit sur https://www.steamgriddb.com, puis une clé dans **Préférences, API** de ton profil.
+2. Colle-la dans **Réglages, Général** et clique sur **Tester**.
 
 ### FPS (PresentMon)
 1. Télécharge PresentMon, l'outil gratuit et open source d'Intel : https://github.com/GameTechDev/PresentMon/releases.
@@ -296,8 +319,10 @@ PresentMon peut demander de lancer CLRE-Launcher en administrateur.
 ### Températures
 Lance **LibreHardwareMonitor** pendant que tu joues. Le launcher lit ses capteurs tout seul.
 
-### Mises à jour automatiques du launcher
-Publie tes versions de `CLRE-Launcher.exe` dans les *Releases* d'un dépôt GitHub. Indique ensuite ce dépôt (`propriétaire/dépôt`) dans les réglages.
+### Mises à jour du launcher
+Rien à configurer : le launcher cherche une nouvelle version au démarrage et te la propose, sans jamais l'installer sans ton accord. Le fichier téléchargé est comparé à l'empreinte SHA-256 publiée avant d'être installé.
+
+La recherche se coupe dans **Réglages, Mises à jour et données**. Si tu publies ta propre version du launcher, indique ton dépôt GitHub (`propriétaire/dépôt`) au même endroit.
 
 ---
 
@@ -309,6 +334,7 @@ Publie tes versions de `CLRE-Launcher.exe` dans les *Releases* d'un dépôt GitH
 | `Échap` | Retour, ou fermer une fenêtre |
 | `Ctrl Alt L` | Afficher ou masquer le launcher, de n'importe où |
 | `Ctrl Alt O` | Infos en jeu |
+| `Ctrl Alt X` | Réticule |
 | `←` `→` `Espace` | Naviguer dans la story |
 | **Manette** | A valider · B retour · Y rechercher · LB/RB changer de section · Start mode canapé |
 
@@ -321,27 +347,32 @@ Rien n'est envoyé vers un serveur à toi ou à nous. Le launcher contacte seule
 - l'API GOG, et les serveurs de téléchargement GOG si tu installes un jeu ;
 - l'Epic Games Store, pour les jeux gratuits, et les serveurs d'Epic si tu installes un jeu (par Legendary) ;
 - HowLongToBeat ;
-- GitHub, si tu as activé les mises à jour, et une fois pour télécharger Legendary ;
+- itch.io et SteamGridDB, si tu as ajouté leur clé ;
+- GitHub, pour les mises à jour du launcher, le catalogue de thèmes, et une fois pour télécharger Legendary ;
 - la base Ludusavi.
 
 Tout est rangé dans `%APPDATA%\launcher` :
 
 | Fichier | Contenu |
 |---|---|
-| `prefs.json` | Réglages, statuts, notes, collections, options de lancement, jeux ajoutés |
+| `prefs.json` | Réglages, clés Steam et SteamGridDB, statuts, notes, collections, noms et visuels choisis, options de lancement, jeux ajoutés |
 | `sessions.json` | Chaque session de jeu (début, fin) |
 | `perf\` | Mesures de performances, une par session |
 | `art-cache.json` | Jaquettes trouvées pour les jeux hors Steam |
 | `hltb.json` | Durées HowLongToBeat |
 | `ach-global.json` | Statistiques mondiales des succès |
+| `covers\` | Visuels que tu as choisis |
 | `gog-auth.bin` | Jeton de connexion GOG, chiffré par Windows |
+| `itch-auth.bin` | Clé itch.io, chiffrée par Windows |
+| `steam-owned.json`, `gog-owned.json`, `itch-owned.json` | Dernière liste connue de tes jeux, pour les afficher hors ligne |
+| `themes\` | Thèmes ajoutés |
 | `gog-queue.json`, `epic-queue.json` | Téléchargements en cours |
 | `legendary\` | Connexion Epic et jeux installés par Legendary |
 | `tools\` | Legendary |
 
 Les copies de sauvegardes vont dans `Documents\CLRE-Launcher\Sauvegardes`, ou le dossier que tu as choisi.
 
-**Export / import** (Réglages, Mes données) : un seul fichier avec tes statuts, notes, collections, sessions, jeux ajoutés et options de lancement. Pratique pour changer de PC.
+**Export / import** (Réglages, Mes données) : un seul fichier avec tes statuts, notes, collections, sessions, jeux ajoutés et options de lancement. Pratique pour changer de PC. Les visuels et les noms personnalisés n'y sont pas.
 
 ---
 
@@ -351,7 +382,6 @@ Les copies de sauvegardes vont dans `Documents\CLRE-Launcher\Sauvegardes`, ou le
 - **Succès** : seulement ceux de Steam. Sans clé API, il faut avoir lancé le jeu au moins une fois.
 - **Infos en jeu** : invisibles en plein écran exclusif, il faut passer en fenêtré sans bordure.
 - **HowLongToBeat** : pas d'API officielle. Si leur site change, la durée affichera « — » sans rien casser d'autre.
-- **Riot** : pas d'image de jaquette publique. Ajoute une jaquette perso depuis la fiche du jeu.
 - **EA app** : elle ne dit pas où les jeux sont installés, donc c'est elle qui lance le jeu ou propose de l'installer.
 - **Options de lancement (arguments)** : elles ne fonctionnent pas pour Epic, Ubisoft et EA, qui ne les acceptent pas.
 - **Installations GOG** : elles passent par les installateurs hors-ligne. Les versions bêta et les « branches » de GOG Galaxy ne sont pas proposées.
@@ -376,12 +406,17 @@ npm run dist
 ```
 
 ```bash
+npm test
+```
+
+```bash
 npm run icons
 ```
 
 - `npm install` installe les dépendances.
 - `npm start` lance la version de développement.
 - `npm run dist` construit `dist/CLRE-Launcher.exe` (portable).
+- `npm test` vérifie la syntaxe et lance les tests de `test/`, sans réseau ni vraies données. GitHub les lance aussi sur chaque pull request.
 - `npm run icons` régénère les icônes depuis `assets/logo*.svg`.
 
 ### Structure
@@ -393,6 +428,12 @@ src/
   steam.js           Lecture de Steam (VDF, appinfo.vdf binaire, temps de jeu, collections)
   epic.js            Lecture d'Epic Games
   epicdl.js          Installation, lancement et mises à jour Epic sans le Epic Games Launcher (Legendary)
+  itch.js            Compte itch.io par clé API
+  assets.js          Visuels personnalisés (jaquette, bannière, arrière-plan, logo)
+  sgdb.js            Recherche d'images sur SteamGridDB
+  themes.js          Thèmes intégrés et ajoutés (dossier themes/)
+  crosshair.js       Fenêtre du réticule
+  party.js           Soirées jeu et jeux en commun
   gog.js             Connexion GOG, installation, DLC, désinstallation et mises à jour sans GOG Galaxy
   platforms.js       GOG, Ubisoft, EA, jeux ajoutés, recherche des jaquettes
   platforms2.js      Xbox / Game Pass, Battle.net, Riot, Amazon Games, itch.io
@@ -414,12 +455,17 @@ src/
     features3.js     Bannières vivantes, teinte du jeu, écran de lancement, journal, vitrine, story, performances
     gog.js           Installation GOG : connexion, confirmation, téléchargements, réglages
     epicdl.js        Installation Epic : connexion, confirmation, désinstallation, réglages
-    styles.css       Thème sombre
-    theme-light.css  Thème clair
+    itch.js          Réglages itch.io
+    story.js         Story du récap et export vidéo
+    settings.js      Fenêtre des réglages
+    downloads.js     Page Téléchargements
+    theme.js         Application du thème choisi
+    styles.css       Styles de base
     features3.css    Styles de la 3e vague
     overlay.html     Contenu de la fenêtre « Infos en jeu »
 assets/              Logo et icônes
-scripts/             Génération des icônes
+scripts/             Génération des icônes, vérification de la syntaxe
+test/                Tests automatiques
 ```
 
 Captures automatiques de l'interface pour tester (en dev seulement) :
@@ -428,7 +474,7 @@ Captures automatiques de l'interface pour tester (en dev seulement) :
 LAUNCHER_SNAP=dossier SNAP_W=1440 SNAP_H=900 npm start
 ```
 
-Variables en plus : `SNAP_ROUTES` (liste JSON de pages à capturer) et `SNAP_THEME` (`dark` ou `light`).
+Variables en plus : `SNAP_ROUTES` (liste JSON de pages à capturer) et `LAUNCHER_SNAP_DATA` (dossier de données à part, pour ne pas toucher aux tiennes).
 
 ---
 

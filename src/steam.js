@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 const { regQuery } = require('./reg');
+const { readJsonSafe, writeJsonAtomic } = require('./fsutil');
 
 // ---------- VDF texte ----------
 function parseVdf(text) {
@@ -201,8 +202,9 @@ function readSteamCollections(steamPath, accountId) {
   const result = { favorites: new Set(), hidden: new Set(), collections: [] };
   let data;
   try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return result; }
-  for (const [key, entry] of data) {
-    if (!key.startsWith('user-collections.') || entry.is_deleted || !entry.value) continue;
+  if (!Array.isArray(data)) return result;
+  for (const [key, entry] of data.filter(Array.isArray)) {
+    if (!entry || !String(key).startsWith('user-collections.') || entry.is_deleted || !entry.value) continue;
     let v; try { v = JSON.parse(entry.value); } catch { continue; }
     const added = (v.added || []).map(Number);
     if (v.id === 'favorite') added.forEach((a) => result.favorites.add(a));
@@ -217,12 +219,21 @@ const EXCLUDED_IDS = new Set([228980, 250820, 1070560, 1391110, 1628350, 1826330
 // Les synchros discrètes (Steam a écrit un fichier, une partie se termine) réutilisent la dernière
 // réponse pendant 5 min ; le bouton « Synchroniser » redemande toujours la liste à Steam.
 let ownedCache = { k: '', t: 0, list: null };
-async function ownedGames(apiKey, steamId, fresh) {
+// Hors ligne ou Steam en panne : on repart de la dernière liste connue (mémoire, sinon disque), sinon les
+// jeux possédés mais pas installés disparaîtraient de la bibliothèque. L'erreur est rendue à part.
+async function ownedGames(apiKey, steamId, fresh, file) {
   const k = `${apiKey}|${steamId}`;
-  if (!fresh && ownedCache.list && ownedCache.k === k && Date.now() - ownedCache.t < 5 * 60e3) return ownedCache.list;
-  const list = await fetchOwnedGames(apiKey, steamId);
-  ownedCache = { k, t: Date.now(), list };
-  return list;
+  if (!fresh && ownedCache.list && ownedCache.k === k && Date.now() - ownedCache.t < 5 * 60e3) return { list: ownedCache.list };
+  try {
+    const list = await fetchOwnedGames(apiKey, steamId);
+    ownedCache = { k, t: Date.now(), list };
+    if (file) { try { writeJsonAtomic(file, { steamId, list }); } catch { /* cache facultatif */ } }
+    return { list };
+  } catch (e) {
+    if (ownedCache.list && ownedCache.k === k) return { list: ownedCache.list, error: e.message };
+    const saved = file ? readJsonSafe(file, null) : null;
+    return { list: saved && saved.steamId === steamId && Array.isArray(saved.list) ? saved.list : [], error: e.message };
+  }
 }
 
 async function fetchOwnedGames(apiKey, steamId) {
@@ -233,7 +244,7 @@ async function fetchOwnedGames(apiKey, steamId) {
   return (json.response && json.response.games) || [];
 }
 
-async function loadLibrary({ apiKey, steamId: forcedId, fresh } = {}) {
+async function loadLibrary({ apiKey, steamId: forcedId, fresh, ownedFile } = {}) {
   const steamPath = findSteamPath();
   if (!steamPath) throw new Error('Steam introuvable sur ce PC.');
   const users = findUsers(steamPath);
@@ -287,16 +298,16 @@ async function loadLibrary({ apiKey, steamId: forcedId, fresh } = {}) {
   // 4. (optionnel) Tous les jeux possédés via la Web API
   let apiError = null;
   if (apiKey) {
-    try {
-      for (const o of await ownedGames(apiKey, user.id64, fresh)) {
-        const g = ensure(o.appid);
-        g.owned = true;
-        g.name = g.name || o.name;
-        g.playtime = Math.max(g.playtime, o.playtime_forever || 0);
-        g.playtime2wks = Math.max(g.playtime2wks || 0, o.playtime_2weeks || 0);
-        g.lastPlayed = Math.max(g.lastPlayed, o.rtime_last_played || 0);
-      }
-    } catch (e) { apiError = e.message; }
+    const owned = await ownedGames(apiKey, user.id64, fresh, ownedFile);
+    if (owned.error) apiError = owned.error;
+    for (const o of owned.list) {
+      const g = ensure(o.appid);
+      g.owned = true;
+      g.name = g.name || o.name;
+      g.playtime = Math.max(g.playtime, o.playtime_forever || 0);
+      g.playtime2wks = Math.max(g.playtime2wks || 0, o.playtime_2weeks || 0);
+      g.lastPlayed = Math.max(g.lastPlayed, o.rtime_last_played || 0);
+    }
   }
 
   // 5. Métadonnées depuis le cache du client (nom, type, développeur, tags)

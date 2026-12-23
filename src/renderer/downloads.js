@@ -194,8 +194,6 @@ function saveDone() { try { localStorage.setItem(DONE_KEY, JSON.stringify(state.
 // Structure = quels téléchargements, dans quelle étape. Si elle ne change pas, on met juste à jour
 // les barres et les textes, sans redessiner la page (pas de saut, pas de survol perdu).
 const dlShape = (list) => list.map((d) => `${d.key}:${d.phase}`).sort().join('|');
-let pendingDone = [];
-
 function patchDownloads() {
   for (const d of state.downloads) {
     const pct = Math.round((d.progress || 0) * 100);
@@ -222,17 +220,14 @@ api.onDownloads((list) => {
   state.downloads = list || [];
   // Ce qui a vraiment commencé et qui disparaît : terminé, sauf si on vient de l'annuler
   const gone = before.filter((d) => d.phase !== 'scheduled' && !state.downloads.some((x) => x.key === d.key));
-  for (const d of gone) {
-    if (dlCancelled.delete(d.key)) continue;
-    pendingDone.push(d);
-  }
-  if (pendingDone.length) {
-    const names = pendingDone.map((d) => d.name);
-    toast(names.length === 1 ? `${names[0]} est prêt` : `${names.length} téléchargements terminés`);
+  const ended = gone.filter((d) => !dlCancelled.delete(d.key));
+  if (ended.length) {
     sync(true).then(() => {
-      for (const d of pendingDone.splice(0)) {
-        const g = byId(d.key);
-        if (g && !g.installed) continue; // annulé côté Steam
+      // On n'annonce qu'après la synchro : un téléchargement annulé dans Steam disparaît aussi de la liste
+      const ready = ended.filter((d) => (byId(d.key) || {}).installed);
+      if (!ready.length) return;
+      toast(ready.length === 1 ? `${ready[0].name} est prêt` : `${ready.length} téléchargements terminés`);
+      for (const d of ready) {
         state.dlDone = [{ key: d.key, name: d.name, kind: d.kind, t: Date.now() }, ...state.dlDone.filter((x) => x.key !== d.key)];
       }
       saveDone();

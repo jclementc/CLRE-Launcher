@@ -1,13 +1,14 @@
 {
   "name": "launcher",
   "productName": "CLRE-Launcher",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Lanceur de jeux qui synchronise ta bibliothèque Steam",
   "main": "src/main.js",
   "license": "MIT",
   "scripts": {
     "postinstall": "install-electron --no",
     "start": "electron .",
+    "test": "node scripts/check-syntax.js && node --test",
     "dist": "electron-builder --win portable",
     "icons": "electron scripts/build-icons.js"
   },

@@ -19,6 +19,7 @@ const { loadEpic, epicUri, makeGame: makeEpicGame, EPIC_DATA } = require('./epic
 const { EpicDl } = require('./epicdl');
 const { loadPlatforms, applyArt, resolveArt, base } = require('./platforms');
 const { Gog } = require('./gog');
+const { ItchAccount, itchAppInstalled } = require('./itch');
 const { loadMorePlatforms } = require('./platforms2');
 const extras = require('./extras');
 const gameinfo = require('./gameinfo');
@@ -27,6 +28,8 @@ const { workshopMods } = require('./workshop');
 const { Saves } = require('./saves');
 const sys = require('./system');
 const { Themes } = require('./themes');
+const { Assets, ASSET_TYPES } = require('./assets');
+const { SteamGridDb, isSgdbImage, KINDS: SGDB_KINDS } = require('./sgdb');
 
 // Le nom d'app a changé (Launcher → CLRE-Launcher) : on garde l'ancien dossier de données
 // pour conserver la clé API, les favoris et le temps de jeu déjà mesuré.
@@ -103,12 +106,14 @@ function writeJson(name, v) { writeJsonAtomic(dataFile(name), v, true); }
 let prefsCache = null;
 const readPrefs = () => structuredClone(prefsCache || (prefsCache = readJson('prefs.json')));
 const writePrefs = (p) => { writeJson('prefs.json', p); prefsCache = structuredClone(p); };
+// Dépôt public du launcher : c'est là que « Vérifier » cherche les nouvelles versions, sauf choix contraire
+const UPDATE_REPO = 'jclementc/CLRE-Launcher';
 const system = () => ({ closeToTray: true, autostart: false, shortcut: true, ...(readPrefs().system || {}) });
 // Réglages des fonctions en plus (notifications, Discord, sauvegardes, mises à jour)
 const settings = () => {
   const s = readPrefs().settings || {};
   return {
-    notify: { downloads: true, promos: true, friends: true, updates: true, storage: true, recaps: true, party: true, ...(s.notify || {}) },
+    notify: { downloads: true, promos: true, friends: true, updates: true, storage: true, recaps: true, party: true, launcher: true, ...(s.notify || {}) },
     theme: 'dark', // le launcher n'a plus de mode clair
     overlay: { enabled: true, pauseMin: 120, ...(s.overlay || {}) },
     // Réticule : style commun, et les jeux où il s'affiche tout seul (clé du jeu -> true)
@@ -119,9 +124,11 @@ const settings = () => {
     discordId: s.discordId || '', // ID perso (facultatif) ; vide = celui intégré à l'app
     discordAppId: s.discordId || DISCORD_APP_ID,
     discordAppIdDefault: DISCORD_APP_ID,
+    sgdbNsfw: s.sgdbNsfw === true, // SteamGridDB : inclure les images pour adultes (désactivé par défaut)
     discordEnabled: s.discordEnabled !== false,
     discordBrowse: s.discordBrowse !== false,
-    updateRepo: s.updateRepo || '',
+    updateRepo: s.updateRepo || UPDATE_REPO,
+    autoUpdate: s.autoUpdate !== false, // chercher une nouvelle version du launcher au démarrage
     backupDir: s.backupDir || path.join(app.getPath('documents'), 'CLRE-Launcher', 'Sauvegardes'),
     gogDir: s.gogDir || path.join(process.env.SystemDrive || 'C:', '\\', 'GOG Games'),
     epicDir: s.epicDir || path.join(process.env.SystemDrive || 'C:', '\\', 'Epic Games'),
@@ -141,6 +148,9 @@ let sessions;
 let saves;
 let gog = null;
 let epicDl = null;
+let itch = null; // compte itch.io (itch.js)
+let sgdb = null; // SteamGridDB (sgdb.js)
+let assets = null; // visuels personnalisés (assets.js)
 const discord = new sys.Discord();
 const POLL_MS = 5000;
 
@@ -190,7 +200,7 @@ async function sync(fresh) {
   const prefs = readPrefs();
   let steamError = null;
   try {
-    lib = await loadLibrary({ apiKey: prefs.apiKey, steamId: prefs.steamId, fresh });
+    lib = await loadLibrary({ apiKey: prefs.apiKey, steamId: prefs.steamId, fresh, ownedFile: dataFile('steam-owned.json') });
   } catch (e) {
     steamError = e.message;
     lib = { steamPath: null, user: { name: '?', id64: null }, users: [], games: [], collections: [], watchPaths: [] };
@@ -234,6 +244,18 @@ async function sync(fresh) {
     for (const g of gogInstalled) g.needsUpdate = gog.updateFlag(g.platformId);
     gog.checkUpdates(gogInstalled).then((changed) => { if (changed && win) win.webContents.send('library-changed'); }).catch(() => {});
   }
+  // Jeux itch.io possédés (compte itch.io connecté) : ceux qui ne sont pas installés s'ajoutent,
+  // ceux qui le sont gagnent le studio et l'adresse de leur page
+  if (itch) {
+    const installed = new Map(others.filter((g) => g.store === 'itch').map((g) => [g.platformId, g]));
+    let owned = [];
+    try { owned = await itch.ownedGames(() => win && win.webContents.send('library-changed')); } catch (e) { console.warn('itch.io : jeux possédés indisponibles :', e.message); }
+    for (const o of owned) {
+      const have = installed.get(o.id);
+      if (have) { if (!have.developer) have.developer = o.developer; have.itchUrl = o.url; continue; }
+      others.push(base('itch', o.id, o.title, { installed: false, developer: o.developer, customCover: o.cover, itchUrl: o.url, browserGame: o.browser }));
+    }
+  }
   const artCache = readJson('art-cache.json');
   applyArt(others, artCache);
 
@@ -248,9 +270,12 @@ async function sync(fresh) {
 
   const all = dedupeStores([...lib.games, ...epic.games, ...others]);
   if (steamError && !all.length) throw new Error(steamError);
-  // Jaquettes choisies à la main
-  const covers = prefs.coverOverrides || {};
-  for (const g of all) if (covers[g.key]) { g.art = { ...g.art, cover: covers[g.key] }; g.coverCustom = true; }
+  // Jeux renommés : seul le nom affiché change. La clé (collections, temps de jeu, succès…) reste la même
+  // et le nom d'origine (originalName) sert à tout ce qui retrouve le jeu par son nom (sauvegardes, recherches).
+  const renames = prefs.nameOverrides || {};
+  for (const g of all) if (typeof renames[g.key] === 'string' && renames[g.key]) { g.originalName = g.name; g.name = renames[g.key]; g.renamed = true; }
+  // Visuels choisis à la main (jaquette, bannière, arrière-plan, logo)
+  if (assets) assets.apply(all);
   // Mise à jour disponible pour un jeu marqué « En cours »
   const status = (prefs.local && prefs.local.status) || {};
   for (const g of all) {
@@ -312,7 +337,7 @@ function watch(paths) {
     const steamapps = /[\\/]steamapps$/i.test(p);
     const userConfig = /[\\/]userdata[\\/]\d+[\\/]config$/i.test(p);
     try {
-      watchers.push(fs.watch(p, (ev, name) => {
+      const w = fs.watch(p, (ev, name) => {
         // Steam écrit sans arrêt dans userdata/<id>/config : seuls le temps de jeu (localconfig.vdf)
         // et les collections (cloudstorage) intéressent la bibliothèque.
         if (userConfig && !/^(localconfig\.vdf|cloudstorage)([\\/]|$)/i.test(String(name || ''))) return;
@@ -322,7 +347,10 @@ function watch(paths) {
           if (/^appmanifest_\d+\.acf$/i.test(f) && ev === 'change') return;
         }
         later();
-      }));
+      });
+      // Disque débranché ou dossier supprimé : sans cet écouteur, l'erreur ferait tomber le launcher
+      w.on('error', () => { try { w.close(); } catch { /* déjà fermé */ } });
+      watchers.push(w);
     } catch { /* dossier absent */ }
   }
 }
@@ -371,7 +399,18 @@ async function pollRunningSafe() {
   try { await pollRunning(); } catch (e) { console.warn('Relevé des jeux lancés :', e.message); } finally { polling = false; }
 }
 
+let lastPoll = 0;
 async function pollRunning() {
+  // Long trou entre deux relevés : le PC était en veille. Le temps passé en veille n'est pas du jeu, donc
+  // le compteur de partie, le rappel de pause et la mesure des performances repartent de zéro.
+  const slept = lastPoll && Date.now() - lastPoll > extras.SLEEP_GAP * 1000;
+  lastPoll = Date.now();
+  if (slept) {
+    for (const k of Object.keys(runStart)) {
+      delete runStart[k]; delete pauseShown[k];
+      if (perf) perf.stop(k, (games.get(k) || {}).name || k);
+    }
+  }
   const now = [];
   const watched = [...games.values()].filter((g) => g.store !== 'steam' && g.installed && g.processNames && g.processNames.length);
   // Registre Steam et liste des processus lus en même temps, sans bloquer l'interface
@@ -445,9 +484,11 @@ function pollDownloads(force) {
   const sig = JSON.stringify(list);
   if (sig === lastSig) return;
   // Un téléchargement Steam vraiment commencé qui disparaît de la liste : il est fini (GOG et Epic préviennent eux-mêmes)
-  const finished = lastDownloads.filter((d) => d.store === 'steam' && d.phase !== 'scheduled' && !list.some((x) => x.key === d.key));
+  const gone = lastDownloads.filter((d) => d.store === 'steam' && d.phase !== 'scheduled' && !list.some((x) => x.key === d.key));
+  // … sauf s'il a été annulé, ou si son disque a été débranché : on vérifie que le jeu est bien installé
+  const finished = gone.filter((d) => lib && extras.steamInstalled(lib.steamPath, d.key));
   for (const d of finished) notify('downloads', `${d.name} est prêt`, d.kind === 'update' ? 'Mise à jour terminée' : 'Téléchargement terminé, tu peux lancer le jeu', { view: 'game', id: d.key });
-  if (finished.length) win.webContents.send('library-changed');
+  if (gone.length) win.webContents.send('library-changed');
   lastDownloads = list;
   lastSig = sig;
   win.webContents.send('downloads', list);
@@ -456,7 +497,7 @@ function pollDownloads(force) {
 // ---------- Veille en arrière-plan : promos de la liste de souhaits, amis ----------
 const notifiedUpdates = new Set();
 const normName = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
-function ownsByName(name) { const n = normName(name); return [...games.values()].some((g) => normName(g.name) === n); }
+function ownsByName(name) { const n = normName(name); return [...games.values()].some((g) => normName(g.originalName || g.name) === n); }
 async function checkEpicFree() {
   try {
     const list = (await gameinfo.epicFree()).filter((x) => x.now && !ownsByName(x.name));
@@ -551,7 +592,7 @@ function action(key, kind) {
   const g = games.get(String(key));
   if (!g) return;
   const open = (uri) => shell.openExternal(uri);
-  const search = (site) => open(site + encodeURIComponent(g.name));
+  const search = (site) => open(site + encodeURIComponent(g.originalName || g.name));
   const extra = kind === 'play' ? beforeLaunch(g.key) : '';
   switch (g.store) {
     case 'epic':
@@ -571,7 +612,7 @@ function action(key, kind) {
     case 'gog':
       // Mise à jour disponible : le bouton « Mettre à jour » réinstalle par-dessus avec le dernier installateur
       if (kind === 'play' && g.needsUpdate && gog && gog.auth) {
-        return gog.enqueue(g.platformId, g.name, { installDir: g.installDir }).catch((e) => ({ error: e.message }));
+        return gog.enqueue(g.platformId, g.originalName || g.name, { installDir: g.installDir }).catch((e) => ({ error: e.message }));
       }
       if (kind === 'play' && g.exe) return launchExe(g, extra);
       if (kind === 'store') return search('https://www.gog.com/fr/games?query=');
@@ -581,7 +622,7 @@ function action(key, kind) {
       // Installation directe, sans GOG Galaxy, quand le compte GOG est connecté
       if (kind === 'install' && gog) {
         if (!gog.auth) return { needLogin: true };
-        return gog.enqueue(g.platformId, g.name).catch((e) => ({ error: e.message, needLogin: e.code === 'nologin' }));
+        return gog.enqueue(g.platformId, g.originalName || g.name).catch((e) => ({ error: e.message, needLogin: e.code === 'nologin' }));
       }
       return open(`goggalaxy://openGameView/${g.platformId}`);
     case 'ubisoft':
@@ -591,7 +632,7 @@ function action(key, kind) {
       if (kind === 'store') return search('https://www.ea.com/fr-fr/games/library?q=');
       return open(`origin2://game/launch?offerIds=${encodeURIComponent(g.platformId)}`);
     case 'xbox':
-      if (kind === 'store') return open(g.storeId ? `ms-windows-store://pdp/?productid=${g.storeId}` : `ms-windows-store://search/?query=${encodeURIComponent(g.name)}`);
+      if (kind === 'store') return open(g.storeId ? `ms-windows-store://pdp/?productid=${g.storeId}` : `ms-windows-store://search/?query=${encodeURIComponent(g.originalName || g.name)}`);
       if (kind === 'play') return spawn('explorer.exe', ['shell:AppsFolder\\' + g.aumid], { detached: true, stdio: 'ignore' }).unref();
       return open('xbox://');
     case 'battlenet':
@@ -606,7 +647,9 @@ function action(key, kind) {
       return open(kind === 'play' ? `amazon-games://play/${g.platformId}` : 'amazon-games://');
     case 'itch':
       if (kind === 'play' && g.exe) return launchExe(g, extra);
-      if (kind === 'store') return search('https://itch.io/search?q=');
+      if (kind === 'store') return g.itchUrl ? open(g.itchUrl) : search('https://itch.io/search?q=');
+      // Pas installé : l'app itch l'installe ; sans elle, on ouvre la page du jeu (téléchargement ou jeu en ligne)
+      if (!g.installed && !itchAppInstalled() && g.itchUrl) return open(g.itchUrl);
       return open(`itch://games/${g.platformId}`);
     case 'custom':
       if (kind === 'play') return launchExe(g, extra);
@@ -755,20 +798,22 @@ function checkRecaps() {
       year: [new Date(d.getFullYear() - 1, 0, 1).getTime() / 1000, new Date(d.getFullYear(), 0, 1).getTime() / 1000],
     };
     const label = { week: 'de la semaine', month: 'du mois', year: 'de l’année' };
-    let sent = false;
+    let ready = null;
     for (const k of ['year', 'month', 'week']) {
       if (seen[k] === ids[k]) continue;
       const first = !seen[k];
       seen[k] = ids[k];
-      if (first || sent) continue; // pas de notification au tout premier lancement
+      if (first || ready) continue; // pas de notification au tout premier lancement
       const [from, to] = prev[k];
       const secs = sessions.list.filter((x) => x.end > from && x.start < to).reduce((a, x) => a + Math.min(x.end, to) - Math.max(x.start, from), 0);
       if (secs < 600) continue;
-      notify('recaps', `Ton récap ${label[k]} est prêt`, `${Math.floor(secs / 3600)}h${String(Math.round((secs % 3600) / 60)).padStart(2, '0')} de jeu. Ouvre ta story`, { view: 'recap', story: k, offset: -1 });
-      sent = true;
+      const mins = Math.round(secs / 60);
+      ready = [`Ton récap ${label[k]} est prêt`, `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')} de jeu. Ouvre ta story`, { view: 'recap', story: k, offset: -1 }];
     }
+    // Enregistré avant de prévenir : notify() écrit aussi dans prefs.json (boîte de notifications)
     p.recapSeen = seen;
     writePrefs(p);
+    if (ready) notify('recaps', ...ready);
   } catch { /* rien */ }
 }
 
@@ -777,6 +822,7 @@ function checkDisks() {
   try {
     const p = readPrefs();
     const last = p.diskAlerts || {};
+    const alerts = [];
     const DAY = 86400000;
     for (const d of extras.disks([...games.values()])) {
       if (!d.total) continue;
@@ -785,10 +831,12 @@ function checkDisks() {
       last[d.root] = Date.now();
       const old = [...games.values()].filter((g) => g.installed && g.sizeOnDisk && g.installDir && g.installDir.toUpperCase().startsWith(d.root) && (!g.lastPlayed || g.lastPlayed < Date.now() / 1000 - 180 * 86400));
       const gb = Math.round(old.reduce((s2, g) => s2 + g.sizeOnDisk, 0) / 1e9);
-      notify('storage', `Disque ${d.root.replace(/[\\/]+$/, '')} presque plein`, `${Math.round(d.free / 1e9)} Go libres${gb ? ` · ${gb} Go récupérables sur ${old.length} jeu${old.length > 1 ? 'x' : ''} pas lancé${old.length > 1 ? 's' : ''} depuis 6 mois` : ''}`, { view: 'storage' });
+      alerts.push([`Disque ${d.root.replace(/[\\/]+$/, '')} presque plein`, `${Math.round(d.free / 1e9)} Go libres${gb ? ` · ${gb} Go récupérables sur ${old.length} jeu${old.length > 1 ? 'x' : ''} pas lancé${old.length > 1 ? 's' : ''} depuis 6 mois` : ''}`, { view: 'storage' }]);
     }
+    if (!alerts.length) return;
     p.diskAlerts = last;
-    writePrefs(p);
+    writePrefs(p); // avant notify(), qui écrit aussi dans prefs.json
+    for (const a of alerts) notify('storage', ...a);
   } catch { /* rien */ }
 }
 
@@ -865,8 +913,11 @@ app.whenReady().then(() => {
   });
   setTimeout(checkRecaps, 20000);
   setInterval(checkRecaps, 6 * 3600 * 1000);
-  saves = new Saves({ dataDir: app.getPath('userData'), documents: app.getPath('documents'), getBackupDir: () => settings().backupDir });
+  saves = new Saves({ dataDir: app.getPath('userData'), documents: app.getPath('documents'), getBackupDir: () => settings().backupDir, getSteamPath: () => lib && lib.steamPath });
   const coversDir = dataFile('covers');
+  itch = new ItchAccount({ dataDir: app.getPath('userData'), cacheFile: dataFile('itch-owned.json') });
+  assets = new Assets({ dir: coversDir, readPrefs, writePrefs });
+  sgdb = new SteamGridDb({ getKey: () => readPrefs().sgdbKey || '', getNsfw: () => settings().sgdbNsfw, cacheFile: dataFile('sgdb-games.json') });
   gog = new Gog({
     dataDir: app.getPath('userData'),
     getDir: () => settings().gogDir,
@@ -983,6 +1034,10 @@ app.whenReady().then(() => {
   ipcMain.handle('gog:login-code', async (_e, text) => { const s = await gog.loginWithPasted(text); if (win) win.webContents.send('library-changed'); return s; });
   ipcMain.handle('gog:logout', async () => { const s = await gog.logout(); if (win) win.webContents.send('library-changed'); return s; });
   for (const k of ['pause', 'resume', 'cancel']) ipcMain.handle(`gog:${k}`, (_e, key) => gog[k](String(key)));
+  // ---------- Compte itch.io (clé API) ----------
+  ipcMain.handle('itch:status', () => itch.status());
+  ipcMain.handle('itch:connect', async (_e, key) => { const s = await itch.connect(key); if (win) win.webContents.send('library-changed'); return s; });
+  ipcMain.handle('itch:logout', async () => { const s = await itch.logout(); if (win) win.webContents.send('library-changed'); return s; });
   // ---------- Epic sans le Epic Games Launcher ----------
   ipcMain.handle('epic:status', () => epicDl.status());
   ipcMain.handle('epic:login', async () => { const s = await epicDl.login(win); if (win) win.webContents.send('library-changed'); return s; });
@@ -1041,7 +1096,7 @@ app.whenReady().then(() => {
     // D'abord le cache local de Steam (sans clé), sinon l'API Web si une clé est configurée
     const local = lib.steamPath && lib.user.accountId ? gameinfo.localAchievements(lib.steamPath, lib.user.accountId, id) : null;
     if (local && local.total) {
-      const pct = await gameinfo.globalPercents(id);
+      const pct = (await gameinfo.globalPercents(id)) || {};
       for (const a of local.list) a.global = pct[a.id] ?? null;
       return local;
     }
@@ -1074,7 +1129,7 @@ app.whenReady().then(() => {
     const g = games.get(String(key));
     if (!g) return null;
     howLong = howLong || new gameinfo.HowLong(dataFile('hltb.json'));
-    try { return await howLong.get(g.key, g.name); } catch (e) { return { error: e.message }; }
+    try { return await howLong.get(g.key, g.originalName || g.name); } catch (e) { return { error: e.message }; }
   });
   ipcMain.handle('friends', async () => {
     try { return await extras.friends(prefs().apiKey, lib && lib.user.id64); } catch (e) { return { error: e.message }; }
@@ -1194,18 +1249,74 @@ app.whenReady().then(() => {
     writePrefs(p);
     return true;
   });
-  ipcMain.handle('cover:set', async (_e, key) => {
-    const r = await pickPath('image', { title: 'Choisir une jaquette (format portrait)', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
-    if (r.canceled) return null;
-    fs.mkdirSync(coversDir, { recursive: true });
-    const dest = path.join(coversDir, `cover-${String(key).replace(/[^\w-]/g, '_')}-${Date.now().toString(36)}${path.extname(r.filePaths[0]).toLowerCase()}`);
-    fs.copyFileSync(r.filePaths[0], dest);
+  // Visuels personnalisés. `type` : cover | header | hero | logo (voir assets.js)
+  const gameKey = (key) => { key = String(key); if (!games.has(key)) throw new Error('Jeu introuvable'); return key; };
+  // Renommer un jeu : nom vide (ou identique à l'original) = nom d'origine rétabli
+  ipcMain.handle('name:set', (_e, key, name) => {
+    const g = games.get(String(key));
+    if (!g) throw new Error('Jeu introuvable');
+    const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 100);
     const p = readPrefs();
-    p.coverOverrides = { ...(p.coverOverrides || {}), [key]: 'steamart://local/' + encodeURIComponent(dest) };
+    p.nameOverrides = p.nameOverrides || {};
+    if (!clean || clean === (g.originalName || g.name)) delete p.nameOverrides[g.key]; else p.nameOverrides[g.key] = clean;
+    if (!Object.keys(p.nameOverrides).length) delete p.nameOverrides;
     writePrefs(p);
     return true;
   });
-  ipcMain.handle('cover:reset', (_e, key) => { const p = readPrefs(); if (p.coverOverrides) delete p.coverOverrides[key]; writePrefs(p); return true; });
+  // ---------- SteamGridDB : propositions de visuels, remplissage automatique ----------
+  const sgdbGame = (key) => games.get(gameKey(key));
+  // Teste la clé saisie (pas encore enregistrée) ou, à défaut, celle déjà enregistrée
+  ipcMain.handle('sgdb:test', (_e, key) => sgdb.test(typeof key === 'string' ? key.trim() : ''));
+  ipcMain.handle('sgdb:search', (_e, term) => sgdb.search(term));
+  // Corrige le jeu SteamGridDB associé quand la détection se trompe
+  ipcMain.handle('sgdb:set-game', (_e, key, id, name) => {
+    if (!Number.isInteger(id)) throw new Error('Jeu invalide');
+    sgdb.remember(gameKey(key), { id, name: String(name || '').slice(0, 200) });
+    return true;
+  });
+  ipcMain.handle('sgdb:options', (_e, key, type, page) => sgdb.options(sgdbGame(key), type, Math.max(0, Number(page) || 0)));
+  ipcMain.handle('sgdb:apply', async (_e, key, type, url) => {
+    if (!isSgdbImage(url)) throw new Error('Image refusée : adresse inattendue');
+    await assets.setFromUrl(gameKey(key), type, url);
+    return true;
+  });
+  // L'option la plus populaire pour chaque visuel. Les visuels déjà personnalisés sont conservés.
+  ipcMain.handle('sgdb:auto', async (_e, key) => {
+    const g = sgdbGame(key);
+    const have = (games.get(g.key).artCustom) || {};
+    const done = [];
+    const missed = [];
+    const byPath = {}; // visuels qui partagent la même requête (même catégorie et mêmes filtres) : une seule requête
+    for (const type of Object.keys(SGDB_KINDS)) {
+      if (have[type]) continue;
+      const p = JSON.stringify(SGDB_KINDS[type]); // pas seulement le chemin : la jaquette et la bannière viennent toutes deux de « grids »
+      try {
+        byPath[p] = byPath[p] || (await sgdb.options(g, type)).items;
+        const top = byPath[p][0];
+        if (!top) { missed.push(type); continue; }
+        await assets.setFromUrl(g.key, type, top.url);
+        done.push(type);
+      } catch (e) {
+        if (!done.length && !missed.length && !byPath[p]) throw e; // clé refusée, hors ligne, jeu introuvable : on le dit
+        missed.push(type);
+      }
+    }
+    return { done, missed, skipped: Object.keys(have) };
+  });
+  ipcMain.handle('assets:types', () => ASSET_TYPES);
+  ipcMain.handle('assets:get', (_e, key) => {
+    const g = games.get(String(key));
+    return { types: ASSET_TYPES, art: g ? g.art : {}, custom: g ? g.artCustom || {} : {} };
+  });
+  ipcMain.handle('assets:pick', async (_e, key, type) => {
+    key = gameKey(key);
+    if (!Assets.isType(type)) throw new Error('Type de visuel inconnu');
+    const r = await pickPath('image', { title: `Choisir : ${ASSET_TYPES[type].label.toLowerCase()}`, properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }] });
+    if (r.canceled) return false;
+    assets.setFromPath(key, type, r.filePaths[0]);
+    return true;
+  });
+  ipcMain.handle('assets:reset', (_e, key, type) => assets.reset(gameKey(key), type || undefined));
 
   // ---------- Récap : export de la carte en image ----------
   // ---------- Magasin Steam ----------
@@ -1352,15 +1463,31 @@ app.whenReady().then(() => {
   let pendingUpdate = null;
   // L'adresse et l'empreinte du fichier restent ici : le renderer ne peut pas choisir ce qui est téléchargé.
   let checkedUpdate = null;
-  ipcMain.handle('update:check', async () => {
-    checkedUpdate = null;
+  let foundUpdate = null; // version proposée dans l'interface (sans l'adresse du fichier)
+  const lookForUpdate = async () => {
     try {
       const u = await sys.checkUpdate(settings().updateRepo, app.getVersion());
-      if (u.available) checkedUpdate = u.asset;
       const { asset, ...pub } = u;
+      if (!u.error) { checkedUpdate = u.available ? asset : null; foundUpdate = u.available ? pub : null; }
+      if (win) win.webContents.send('launcher-update', foundUpdate);
       return pub;
     } catch (e) { return { error: e.message }; }
-  });
+  };
+  // Au démarrage, puis deux fois par jour (le launcher peut rester ouvert longtemps dans la barre des tâches).
+  // Une seule notification par version ; le bouton « Mettre à jour » reste, lui, dans la barre du haut.
+  const autoUpdateCheck = async () => {
+    if (!settings().autoUpdate) return;
+    const u = await lookForUpdate();
+    const p = readPrefs();
+    if (u.error || !u.available || p.seenUpdate === u.latest) return;
+    p.seenUpdate = u.latest;
+    writePrefs(p);
+    notify('launcher', `CLRE-Launcher ${u.latest.replace(/^v/i, '')} est disponible`, 'Clique pour voir les nouveautés et mettre à jour', { view: 'launcher-update' });
+  };
+  setTimeout(autoUpdateCheck, 12000);
+  setInterval(autoUpdateCheck, 12 * 3600 * 1000);
+  ipcMain.handle('update:check', lookForUpdate);
+  ipcMain.handle('update:found', () => foundUpdate);
   ipcMain.handle('update:download', async () => {
     if (!app.isPackaged) throw new Error('La mise à jour automatique ne marche que depuis le .exe');
     if (!checkedUpdate) throw new Error('Vérifie d\'abord s\'il existe une nouvelle version');
@@ -1378,16 +1505,16 @@ app.whenReady().then(() => {
 
   ipcMain.handle('prefs:get', () => {
     const p = readPrefs();
-    return { steamId: p.steamId, apiKey: p.apiKey ? '••••' + p.apiKey.slice(-4) : '', hasApiKey: !!p.apiKey, system: system(), settings: settings(), canAutostart: app.isPackaged };
+    return { steamId: p.steamId, apiKey: p.apiKey ? '••••' + p.apiKey.slice(-4) : '', hasApiKey: !!p.apiKey, sgdbKey: p.sgdbKey ? '••••' + p.sgdbKey.slice(-4) : '', hasSgdbKey: !!p.sgdbKey, system: system(), settings: settings(), canAutostart: app.isPackaged };
   });
   ipcMain.handle('prefs:set', (_e, patch) => {
     const p = readPrefs();
     for (const [k, v] of Object.entries(patch && typeof patch === 'object' ? patch : {})) {
       if ((k === 'system' || k === 'settings') && (!v || typeof v !== 'object' || Array.isArray(v))) continue;
-      if ((k === 'apiKey' || k === 'steamId') && v !== null && typeof v !== 'string') continue;
+      if ((k === 'apiKey' || k === 'steamId' || k === 'sgdbKey') && v !== null && typeof v !== 'string') continue;
       if (k === 'system') { p.system = { ...system(), ...v }; continue; }
       if (k === 'settings') { p.settings = { ...(p.settings || {}), ...v, notify: { ...((p.settings || {}).notify || {}), ...(v.notify || {}) }, overlay: { ...((p.settings || {}).overlay || {}), ...(v.overlay || {}) }, crosshair: { ...((p.settings || {}).crosshair || {}), ...(v.crosshair || {}) } }; continue; }
-      if (!['apiKey', 'steamId'].includes(k)) continue;
+      if (!['apiKey', 'steamId', 'sgdbKey'].includes(k)) continue;
       if (v === null || v === '') delete p[k]; else p[k] = v;
     }
     writePrefs(p);
