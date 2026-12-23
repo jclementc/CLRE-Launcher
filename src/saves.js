@@ -44,7 +44,7 @@ class Saves {
   // Index des jeux de la bibliothèque présents dans la base, recalculé si la bibliothèque change.
   async buildIndex(games) {
     // Clé, nom et fiche Steam de chaque jeu : si l'un change, la recherche dans la base peut changer aussi
-    const sig = crypto.createHash('sha1').update(games.map((g) => `${g.key}\t${g.name}\t${g.steamAppId || ''}`).sort().join('\n')).digest('hex');
+    const sig = crypto.createHash('sha1').update(games.map((g) => `${g.key}\t${g.originalName || g.name}\t${g.steamAppId || ''}`).sort().join('\n')).digest('hex');
     let mtime = 0;
     try { mtime = fs.statSync(this.manifestFile).mtimeMs; } catch { /* base pas encore téléchargée */ }
     if (mtime) this.ensureManifest().catch(() => {}); // renouvelée en fond une fois par semaine, pour le prochain appel
@@ -60,7 +60,7 @@ class Saves {
     }
     const run = (async () => {
       await this.ensureManifest();
-      const list = games.map((g) => ({ key: g.key, name: g.name, steamId: g.store === 'steam' ? g.appid : g.steamAppId, gogId: g.store === 'gog' ? g.platformId : null }));
+      const list = games.map((g) => ({ key: g.key, name: g.originalName || g.name, steamId: g.store === 'steam' ? g.appid : g.steamAppId, gogId: g.store === 'gog' ? g.platformId : null }));
       const data = await new Promise((resolve, reject) => {
         // Dans l'exe, le worker est sorti de l'archive asar (asarUnpack)
         const workerFile = path.join(__dirname, 'saves-worker.js').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);
@@ -136,7 +136,7 @@ class Saves {
     return { known: true, name: e.name, cloud: !!(e.cloud && (e.cloud.steam || e.cloud.epic || e.cloud.gog)), registry: e.registry, paths, total: paths.reduce((s, x) => s + x.size, 0) };
   }
 
-  gameDir(g) { return path.join(this.getBackupDir(), safe(g.name)); }
+  gameDir(g) { return path.join(this.getBackupDir(), safe(g.originalName || g.name)); } // nom d'origine : renommer un jeu ne doit pas orpheliner ses sauvegardes
 
   list(g) {
     const dir = this.gameDir(g);

@@ -711,7 +711,7 @@ async function openSettings() {
       <input name="apiKey" type="password" placeholder="${prefs.hasApiKey ? esc(prefs.apiKey) + ' (enregistrée)' : 'Colle ta clé ici'}" autocomplete="off">
       <small>Sans clé, tu vois les jeux installés et ceux déjà lancés sur ce PC. Avec une clé, tu vois <strong>tous</strong> les jeux que tu possèdes, même jamais lancés. Elle se crée sur <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">steamcommunity.com/dev/apikey</a> et reste sur ton PC.</small>
     </label>
-    ${prefs.hasApiKey ? `<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" name="clearKey"> Supprimer la clé enregistrée</label>` : ''}
+    ${prefs.hasApiKey ? `<div class="actions"><button type="button" class="btn btn-ghost" data-clear-key="steam">Supprimer la clé enregistrée</button></div>` : ''}
     ${lib && lib.apiError ? `<div class="note err">Web API : ${esc(lib.apiError)}</div>` : ''}
     ${settingsSystem(prefs)}
     ${lib ? `<div class="note">Steam : ${esc(lib.steamPath)}<br>Dernière synchro : ${new Date(lib.syncedAt).toLocaleTimeString('fr-FR')}</div>` : ''}
@@ -729,6 +729,8 @@ async function openSettings() {
     if (f.get('steamId')) patch.steamId = f.get('steamId');
     if (f.get('apiKey')) patch.apiKey = String(f.get('apiKey')).trim();
     if (f.get('clearKey')) patch.apiKey = null;
+    if (f.get('sgdbKey')) patch.sgdbKey = String(f.get('sgdbKey')).trim();
+    if (f.get('clearSgdbKey')) patch.sgdbKey = null;
     patch.system = { closeToTray: !!f.get('closeToTray'), shortcut: !!f.get('shortcut'), autostart: !!f.get('autostart') };
     patch.settings = readExtraSettings(f);
     await api.setPrefs(patch);

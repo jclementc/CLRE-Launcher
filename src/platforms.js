@@ -152,7 +152,7 @@ async function resolveArt(games, cache) {
     // compter plus de mille. Pas de recherche Steam pour eux.
     if (g.store === 'itch' && !g.installed) continue;
     try {
-      cache[g.key] = (g.store === 'gog' ? await gogArt(g.platformId) : null) || (await steamArtByName(g.name)) || { art: {} };
+      cache[g.key] = (g.store === 'gog' ? await gogArt(g.platformId) : null) || (await steamArtByName(g.originalName || g.name)) || { art: {} };
       changed = true;
     } catch (e) {
       if (e.busy) break; // inutile d'insister : on reprendra à la prochaine synchro
