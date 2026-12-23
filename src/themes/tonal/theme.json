@@ -164,5 +164,13 @@
       "label": "Formes expressives (coins plus ronds, rebond)",
       "default": true
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Tonal",
+      "description": "Inspired by Material Design 3: tonal palettes, navigation rail with pill indicator, rounded filled buttons, floating action button, chips and layered cards.",
+      "options": { "rail": "Navigation rail (icons and short labels)", "expressive": "Expressive shapes (rounder corners, bounce)" },
+      "schemes": { "Violet clair": "Light purple", "Violet sombre": "Dark purple", "Vert clair": "Light green", "Vert sombre": "Dark green", "Bleu clair": "Light blue", "Bleu sombre": "Dark blue" }
+    }
+  }
 }

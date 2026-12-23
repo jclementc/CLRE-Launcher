@@ -64,5 +64,13 @@
       "label": "Cartes qui s'enfoncent au clic",
       "default": true
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Streak",
+      "description": "Playful learning app style: bold colors, thick raised buttons, cards with big borders, bouncy progress bars.",
+      "options": { "path": "Library as a path of dots", "press": "Cards that press in on click" },
+      "schemes": { "Vert": "Green", "Bleu": "Blue", "Violet": "Purple", "Orange": "Orange", "Nuit": "Night" }
+    }
+  }
 }

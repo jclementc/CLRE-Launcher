@@ -6,15 +6,16 @@
 //
 // setFromUrl(key, type, url) télécharge une image https et l'enregistre exactement comme un fichier choisi
 // sur le disque. Il ne filtre pas l'adresse : c'est à l'appelant (SteamGridDB : isSgdbImage) de le faire.
+const { tr } = require('./i18n');
 const fs = require('fs');
 const path = require('path');
 
-// Types de visuels. `aspect` et `hint` servent à l'interface et aux sources externes (filtrage des dimensions).
+// Types de visuels (textes lus à l'usage : la langue peut changer). `aspect` et `hint` servent à l'interface et aux sources externes (filtrage des dimensions).
 const ASSET_TYPES = {
-  cover: { label: 'Jaquette', hint: 'Portrait, ex. 600×900 (grille de la bibliothèque)', aspect: 2 / 3 },
-  header: { label: 'Bannière', hint: 'Paysage, ex. 920×430 (cartes, téléchargements)', aspect: 920 / 430 },
-  hero: { label: 'Arrière-plan', hint: 'Très large, ex. 1920×620 (haut de la fiche du jeu)', aspect: 1920 / 620 },
-  logo: { label: 'Logo', hint: 'PNG ou WebP à fond transparent', aspect: null },
+  cover: { get label() { return tr('asset.cover'); }, get hint() { return tr('asset.coverHint'); }, aspect: 2 / 3 },
+  header: { get label() { return tr('asset.header'); }, get hint() { return tr('asset.headerHint'); }, aspect: 920 / 430 },
+  hero: { get label() { return tr('asset.hero'); }, get hint() { return tr('asset.heroHint'); }, aspect: 1920 / 620 },
+  logo: { get label() { return tr('asset.logo'); }, get hint() { return tr('asset.logoHint'); }, aspect: null },
 };
 const TYPE_IDS = Object.keys(ASSET_TYPES);
 const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
@@ -63,8 +64,8 @@ class Assets {
   setFromPath(key, type, file) {
     this._check(type);
     const ext = path.extname(String(file)).toLowerCase();
-    if (!path.isAbsolute(file) || !IMAGE_EXT.has(ext)) throw new Error('Ce fichier n’est pas une image');
-    if (fs.statSync(file).size > MAX_BYTES) throw new Error('Image trop lourde (20 Mo maximum)');
+    if (!path.isAbsolute(file) || !IMAGE_EXT.has(ext)) throw new Error(tr('asset.notImage'));
+    if (fs.statSync(file).size > MAX_BYTES) throw new Error(tr('asset.tooBig'));
     return this._save(key, type, ext, (dest) => fs.copyFileSync(file, dest));
   }
 
@@ -72,15 +73,15 @@ class Assets {
   async setFromUrl(key, type, url) {
     this._check(type);
     let u;
-    try { u = new URL(url); } catch { throw new Error('Adresse invalide'); }
-    if (u.protocol !== 'https:') throw new Error('Seules les adresses https sont acceptées');
+    try { u = new URL(url); } catch { throw new Error(tr('asset.badUrl')); }
+    if (u.protocol !== 'https:') throw new Error(tr('asset.httpsOnly'));
     const r = await fetch(u, { signal: AbortSignal.timeout(30000) });
-    if (!r.ok) throw new Error(`Téléchargement impossible (${r.status})`);
+    if (!r.ok) throw new Error(tr('asset.failed', { status: r.status }));
     const ext = MIME_EXT[(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()];
-    if (!ext) throw new Error('Ce n’est pas une image');
-    if (Number(r.headers.get('content-length')) > MAX_BYTES) throw new Error('Image trop lourde (20 Mo maximum)'); // on abandonne avant de tout télécharger
+    if (!ext) throw new Error(tr('asset.notImageUrl'));
+    if (Number(r.headers.get('content-length')) > MAX_BYTES) throw new Error(tr('asset.tooBig')); // on abandonne avant de tout télécharger
     const buf = Buffer.from(await r.arrayBuffer());
-    if (buf.length > MAX_BYTES) throw new Error('Image trop lourde (20 Mo maximum)');
+    if (buf.length > MAX_BYTES) throw new Error(tr('asset.tooBig'));
     return this._save(key, type, ext, (dest) => fs.writeFileSync(dest, buf));
   }
 
@@ -96,7 +97,7 @@ class Assets {
     return true;
   }
 
-  _check(type) { if (!Assets.isType(type)) throw new Error('Type de visuel inconnu'); }
+  _check(type) { if (!Assets.isType(type)) throw new Error(tr('err.badArt')); }
 
   _save(key, type, ext, write) {
     key = String(key);

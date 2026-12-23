@@ -32,14 +32,14 @@ function persona(d, prevTotal) {
   const avg = d.list.length ? d.total / d.list.length : 0;
   const share = d.top.length ? d.top[0][1] / d.total : 0;
   const slot = d.hours.indexOf(Math.max(...d.hours));
-  if (slot === 0 && d.hours[0] > d.total * 0.35) return ['Le noctambule', 'Tu joues quand tout le monde dort. Le serveur te connaît par ton prénom.'];
-  if (slot === 1 && d.hours[1] > d.total * 0.35) return ['Le lève-tôt', 'Une partie avant tout le reste. Le café peut attendre.'];
-  if (share > 0.6) return ['Le fidèle', `Un jeu, une passion : ${Math.round(share * 100)} % de ton temps sur le même.`];
-  if (avg > 2.5 * 3600) return ['Le marathonien', `Des sessions de ${fmtDur(avg)} en moyenne. Pense à t’hydrater.`];
-  if (d.top.length >= 6) return ['L’explorateur', `${d.top.length} jeux différents. Tu ne tiens pas en place.`];
-  if (prevTotal && d.total > prevTotal * 1.5) return ['En pleine forme', 'Bien plus de jeu que la période d’avant. C’est ta saison.'];
-  if (d.days.size <= 2) return ['Le joueur du dimanche', 'Peu de jours, mais bien remplis.'];
-  return ['Le régulier', 'Un peu chaque jour : la meilleure façon de jouer.'];
+  if (slot === 0 && d.hours[0] > d.total * 0.35) return [tr('persona.night'), tr('persona.nightText')];
+  if (slot === 1 && d.hours[1] > d.total * 0.35) return [tr('persona.early'), tr('persona.earlyText')];
+  if (share > 0.6) return [tr('persona.loyal'), tr('persona.loyalText', { n: Math.round(share * 100) })];
+  if (avg > 2.5 * 3600) return [tr('persona.marathon'), tr('persona.marathonText', { time: fmtDur(avg) })];
+  if (d.top.length >= 6) return [tr('persona.explorer'), tr('persona.explorerText', { n: d.top.length })];
+  if (prevTotal && d.total > prevTotal * 1.5) return [tr('persona.form'), tr('persona.formText')];
+  if (d.days.size <= 2) return [tr('persona.sunday'), tr('persona.sundayText')];
+  return [tr('persona.regular'), tr('persona.regularText')];
 }
 
 // ---------- Mise en page ----------
@@ -59,18 +59,16 @@ const palStyle = (p, extra = '') => `--bg:${p.bg};--fg:${p.fg};--a:${p.a};--b:${
 // Titre découpé en mots : chaque mot monte depuis un masque, l'un après l'autre
 const kinetic = (text, delay = 0, step = 90) => String(text).split(/\s+/).filter(Boolean)
   .map((w, i) => `<span class="w-m"><span style="--d:${delay + i * step}ms">${esc(w)}</span></span>`).join(' ');
-const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const STORY_LOGO = '<svg viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#e9a23b"/><rect x="74" y="58" width="108" height="144" rx="16" fill="#111113" opacity="0.4" transform="rotate(-14 128 130)"/><rect x="74" y="58" width="108" height="144" rx="16" fill="#111113" transform="rotate(3 128 130)"/><path d="M114 108 L150 130 L114 152 Z" fill="#f5f5f7" stroke="#f5f5f7" stroke-width="12" stroke-linejoin="round" transform="rotate(3 128 130)"/></svg>';
 const gameOf = (k) => byId(k) || { name: k, art: {} };
 
 function storySlides(c) {
   const { d, range, kind, top, tint, achs, rare, pName, pText, diff } = c;
   const P = STORY_PAL;
-  const period = { week: 'de la semaine', month: 'du mois', year: 'de l’année' }[state.recap.mode] || 'de la période';
+  const period = { week: tr('story.ofWeek'), month: tr('story.ofMonth'), year: tr('story.ofYear') }[state.recap.mode] || tr('story.ofPeriod');
   const mins = Math.round(d.total / 60), hh = Math.floor(mins / 60), mm = mins % 60;
-  const wdNames = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  const slotNames = ['la nuit', 'le matin', 'l’après-midi', 'le soir'];
-  const slotShort = ['Nuit', 'Matin', 'Après-midi', 'Soir'];
+  const slotNames = tr('recap.slots');
+  const slotShort = tr('story.slotsShort');
   const bestDay = d.wd.indexOf(Math.max(...d.wd));
   const bestSlot = d.hours.indexOf(Math.max(...d.hours));
   const topSecs = d.top[0][1];
@@ -86,28 +84,28 @@ function storySlides(c) {
     ${covers.length ? `<div class="w-wall">${row(fill(covers, 8), 'l')}${row(fill([...covers].reverse(), 8), 'r')}${row(fill(covers.slice(1).concat(covers.slice(0, 1)), 8), 'l')}</div>` : ''}
     <div class="w-wall-veil"></div><i class="w-blob w-blob-a"></i><i class="w-blob w-blob-b"></i>
     <div class="w-copy">
-      <p class="w-kick r1">${esc(kind)} en jeu</p>
+      <p class="w-kick r1">${tr('story.inGames', { kind: esc(kind) })}</p>
       <h1 class="w-mega">${kinetic(range.label, 250, 110)}</h1>
-      <p class="w-lede r3">Prêt ? On rembobine.</p>
+      <p class="w-lede r3">${tr('story.ready')}</p>
     </div>
     <p class="w-brand r4">${STORY_LOGO}CLRE-Launcher</p>
   </div>`);
 
   // 2. Le temps total, en énorme
-  const band = Array(8).fill(`Temps de jeu <i>✦</i> ${esc(range.label)} <i>✦</i> `).join('');
+  const band = Array(8).fill(`${tr('list.playtime')} <i>✦</i> ${esc(range.label)} <i>✦</i> `).join('');
   slides.push(`<div class="w w-total" style="${palStyle(P.total)}">
     <div class="w-band"><div class="w-band-track">${band}${band}</div></div>
     <i class="w-sun"></i>
     <div class="w-copy">
-      <p class="w-kick r1">Tu as joué</p>
-      <h1 class="w-giant r2"><span data-count="${hh}">0</span><em>h${mm ? String(mm).padStart(2, '0') : ''}</em></h1>
-      <p class="w-lede r3">${films >= 2 ? `L’équivalent de ${films} films d’affilée.` : hh >= 1 ? 'Assez pour finir quelques beaux moments.' : 'Peu de temps, mais bien employé.'}</p>
+      <p class="w-kick r1">${tr('story.played')}</p>
+      <h1 class="w-giant r2"><span data-count="${hh}">0</span><em>${mm ? tr('story.hm', { m: String(mm).padStart(2, '0') }) : tr('story.h')}</em></h1>
+      <p class="w-lede r3">${films >= 2 ? tr('story.films', { n: films }) : hh >= 1 ? tr('story.someTime') : tr('story.littleTime')}</p>
       <div class="w-stats r4">
-        <div><b data-count="${d.list.length}">0</b><span>${d.list.length > 1 ? 'sessions' : 'session'}</span></div>
-        <div><b data-count="${d.days.size}">0</b><span>${d.days.size > 1 ? 'jours de jeu' : 'jour de jeu'}</span></div>
-        <div><b data-count="${d.top.length}">0</b><span>${d.top.length > 1 ? 'jeux' : 'jeu'}</span></div>
+        <div><b data-count="${d.list.length}">0</b><span>${tr('story.lblSessions', { n: d.list.length })}</span></div>
+        <div><b data-count="${d.days.size}">0</b><span>${tr('story.lblDays', { n: d.days.size })}</span></div>
+        <div><b data-count="${d.top.length}">0</b><span>${tr('story.lblGames', { n: d.top.length })}</span></div>
       </div>
-      ${diff != null ? `<p class="w-pill r5">${diff >= 0 ? '+' : ''}${diff} % par rapport à la période d’avant</p>` : ''}
+      ${diff != null ? `<p class="w-pill r5">${tr('story.diff', { sign: diff >= 0 ? '+' : '', n: diff })}</p>` : ''}
     </div>
   </div>`);
 
@@ -116,11 +114,11 @@ function storySlides(c) {
     <div class="w-art">${top.art.hero || top.art.header ? `<img src="${esc(top.art.hero || top.art.header)}" alt="">` : ''}<div class="w-art-tint"></div></div>
     ${top.art.cover ? `<img class="w-cover" src="${esc(top.art.cover)}" alt="">` : ''}
     <div class="w-copy">
-      <p class="w-kick r1">Ton jeu ${period}</p>
+      <p class="w-kick r1">${tr('story.yourGame', { period })}</p>
       <h1 class="w-title">${kinetic(top.name, 250, 70)}</h1>
       <div class="w-ring r3"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bgc" cx="60" cy="60" r="52"/><circle class="fgc" cx="60" cy="60" r="52" style="--p:${pct}"/></svg>
-        <span><b><span data-count="${pct}">0</span> %</b><small>de ton temps de jeu</small></span></div>
-      <p class="w-lede r4">${fmtDur(topSecs)} en ${plural(d.count[d.top[0][0]] || 1, 'session', 'sessions')}.</p>
+        <span><b>${fmtPct(`<span data-count="${pct}">0</span>`)}</b><small>${tr('story.ofTime')}</small></span></div>
+      <p class="w-lede r4">${tr('story.inSessions', { time: fmtDur(topSecs), sessions: tr('common.nSessions', { n: d.count[d.top[0][0]] || 1 }) })}</p>
     </div>
   </div>`);
 
@@ -129,25 +127,25 @@ function storySlides(c) {
     const n = Math.min(5, d.top.length);
     slides.push(`<div class="w w-rank" style="${palStyle(P.rank)}">
       <span class="w-ghost" aria-hidden="true">1</span><i class="w-spark s1"></i>
-      <div class="w-copy"><p class="w-kick r1">Ton top ${n}</p><h1 class="w-title">${kinetic('Les jeux qui ont tout pris', 250, 70)}</h1></div>
+      <div class="w-copy"><p class="w-kick r1">${tr('story.yourTop', { n })}</p><h1 class="w-title">${kinetic(tr('story.tookAll'), 250, 70)}</h1></div>
       <ol class="w-list">${d.top.slice(0, n).map(([k, s], i) => { const g = gameOf(k); return `<li style="--i:${i}"><span class="n">${i + 1}</span>${g.art.cover ? `<img src="${esc(g.art.cover)}" alt="">` : '<span class="ph"></span>'}<span class="nm"><b>${esc(g.name)}</b><span class="bar"><i style="--w:${(s / topSecs) * 100}%"></i></span></span><span class="tm">${fmtDur(s)}</span></li>`; }).join('')}</ol>
     </div>`);
   }
 
   // 5. Le rythme : jour et moment préférés
   const maxWd = Math.max(...d.wd, 1);
-  const peakTxt = d.peak ? `Ton plus gros jour : le ${new Date(d.peak.t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmtDur(d.peak.secs)}.` : '';
+  const peakTxt = d.peak ? tr('story.biggestDay', { date: fmtDay(d.peak.t, { weekday: 'long', day: 'numeric', month: 'long' }), time: fmtDur(d.peak.secs) }) : '';
   const lg = d.longest ? byId(d.longest.key) : null;
   slides.push(`<div class="w w-rhythm" style="${palStyle(P.rhythm)}">
     <div class="w-copy">
-      <p class="w-kick r1">Ton moment préféré</p>
-      <h1 class="w-mega">${kinetic(`Le ${wdNames[bestDay]},`, 200)}<br><span class="w-hl">${kinetic(slotNames[bestSlot], 450)}</span></h1>
+      <p class="w-kick r1">${tr('story.favMoment')}</p>
+      <h1 class="w-mega">${kinetic(tr('story.onDay', { day: weekday(bestDay) }), 200)}<br><span class="w-hl">${kinetic(slotNames[bestSlot], 450)}</span></h1>
       ${peakTxt ? `<p class="w-lede r3">${esc(peakTxt)}</p>` : ''}
-      ${lg ? `<p class="w-note r4">Plus longue session : ${fmtDur(d.longestDur)} sur ${esc(lg.name)}.</p>` : ''}
+      ${lg ? `<p class="w-note r4">${tr('story.longest', { time: fmtDur(d.longestDur), name: esc(lg.name) })}</p>` : ''}
     </div>
     <div class="w-chart r2">
-      <div class="w-week">${[1, 2, 3, 4, 5, 6, 0].map((i, k) => `<span class="${i === bestDay ? 'on' : ''}"><i style="--h:${(d.wd[i] / maxWd) * 100}%;--i:${k}"></i><b>${'DLMMJVS'[i]}</b></span>`).join('')}</div>
-      <div class="w-slots">${[0, 1, 2, 3].map((i) => `<span class="${i === bestSlot ? 'on' : ''}"><b>${Math.round((d.hours[i] / (d.total || 1)) * 100)} %</b>${slotShort[i]}</span>`).join('')}</div>
+      <div class="w-week">${[1, 2, 3, 4, 5, 6, 0].map((i, k) => `<span class="${i === bestDay ? 'on' : ''}"><i style="--h:${(d.wd[i] / maxWd) * 100}%;--i:${k}"></i><b>${weekday(i, 'narrow')}</b></span>`).join('')}</div>
+      <div class="w-slots">${[0, 1, 2, 3].map((i) => `<span class="${i === bestSlot ? 'on' : ''}"><b>${fmtPct(Math.round((d.hours[i] / (d.total || 1)) * 100))}</b>${slotShort[i]}</span>`).join('')}</div>
     </div>
   </div>`);
 
@@ -159,10 +157,10 @@ function storySlides(c) {
     const cols = icons.length <= 3 ? Math.max(1, icons.length) : icons.length <= 8 ? 4 : 6;
     slides.push(`<div class="w w-ach" style="${palStyle(P.ach)}">
       <div class="w-copy">
-        <p class="w-kick r1">Succès débloqués</p>
+        <p class="w-kick r1">${tr('showcase.unlocked')}</p>
         <h1 class="w-giant r2"><span data-count="${achs.length}">0</span></h1>
-        <p class="w-lede r3">Sur ${plural(games, 'jeu', 'jeux')}. Chacun mérité.</p>
-        ${rare ? `<div class="w-rare r4">${(c.achIcons || []).includes(rare.icon) ? `<img src="${esc(rare.icon)}" alt="">` : ''}<span><em>${rare.global <= 25 ? 'Le plus rare' : 'Ton succès le plus rare'}</em><b>${esc(rare.name)}</b><small>${esc(rare.game)} · ${String(Math.round(rare.global * 10) / 10).replace('.', ',')} % des joueurs l’ont</small></span></div>` : ''}
+        <p class="w-lede r3">${tr('story.acrossGames', { games: tr('common.nGames', { n: games }) })}</p>
+        ${rare ? `<div class="w-rare r4">${(c.achIcons || []).includes(rare.icon) ? `<img src="${esc(rare.icon)}" alt="">` : ''}<span><em>${rare.global <= 25 ? tr('showcase.rarest') : tr('story.yourRarest')}</em><b>${esc(rare.name)}</b><small>${tr('story.rareLine', { game: esc(rare.game), pct: fmtRare(rare.global) })}</small></span></div>` : ''}
       </div>
       ${icons.length && icons.length < 4 ? '<i class="w-spark s2"></i><i class="w-spark s3"></i>' : ''}${icons.length ? `<div class="w-icons" style="--cols:${cols};--sz:${cols <= 3 ? 12 : cols === 4 ? 8.4 : 6}">${icons.map((u, i) => `<img src="${esc(u)}" alt="" style="--i:${i}">`).join('')}</div>` : '<i class="w-spark s1"></i><i class="w-spark s2"></i>'}
     </div>`);
@@ -173,9 +171,9 @@ function storySlides(c) {
     const list = d.discovered.map((k) => gameOf(k)).filter((g) => g.art.cover).slice(0, 5);
     slides.push(`<div class="w w-fresh" style="${palStyle(P.fresh)}">
       <div class="w-copy">
-        <p class="w-kick r1">Nouveaux venus</p>
+        <p class="w-kick r1">${tr('story.newcomers')}</p>
         <h1 class="w-giant r2"><span data-count="${d.discovered.length}">0</span></h1>
-        <p class="w-lede r3">${d.discovered.length > 1 ? 'jeux lancés pour la première fois.' : 'jeu lancé pour la première fois.'} De nouvelles histoires.</p>
+        <p class="w-lede r3">${tr('story.firsts', { n: d.discovered.length })}</p>
       </div>
       <div class="w-fan">${list.map((g, i) => { const k = i - (list.length - 1) / 2; return `<img src="${esc(g.art.cover)}" alt="" style="--i:${i};--x:${k * 7}cqw;--y:${Math.abs(k) * 1.8}cqw;--r:${k * 8}deg">`; }).join('')}</div>
     </div>`);
@@ -186,7 +184,7 @@ function storySlides(c) {
     <div class="w-echo" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<span style="--i:${i}">${esc(pName)}</span>`).join('')}</div>
     <i class="w-spark s1"></i><i class="w-spark s2"></i><i class="w-spark s3"></i>
     <div class="w-copy w-center">
-      <p class="w-kick r1">Ton profil de joueur</p>
+      <p class="w-kick r1">${tr('story.yourProfile')}</p>
       <h1 class="w-mega">${kinetic(pName, 300, 120)}</h1>
       <p class="w-lede r3">${esc(pText)}</p>
     </div>
@@ -197,14 +195,14 @@ function storySlides(c) {
     <i class="w-blob w-blob-a"></i>
     <div class="w-copy">
       <p class="w-kick r1">${esc(range.label)}</p>
-      <h1 class="w-title">${kinetic('À la prochaine.', 250)}</h1>
-      <p class="w-lede r3">Garde ce résumé : image ou vidéo, avec les boutons sous la story.</p>
+      <h1 class="w-title">${kinetic(tr('story.seeYou'), 250)}</h1>
+      <p class="w-lede r3">${tr('story.keep')}</p>
     </div>
     <div class="w-card r2">
-      <div class="w-card-head">${top.art.cover ? `<img src="${esc(top.art.cover)}" alt="">` : ''}<div><p class="lbl">${esc(kind)} en jeu</p><p class="big">${fmtDur(d.total)}</p></div></div>
+      <div class="w-card-head">${top.art.cover ? `<img src="${esc(top.art.cover)}" alt="">` : ''}<div><p class="lbl">${tr('story.inGames', { kind: esc(kind) })}</p><p class="big">${fmtDur(d.total)}</p></div></div>
       <div class="w-card-grid">
-        <div><p class="lbl">Top jeux</p><ol>${d.top.slice(0, 5).map(([k]) => `<li>${esc(gameOf(k).name)}</li>`).join('')}</ol></div>
-        <div><p class="lbl">Profil</p><p class="mid">${esc(pName)}</p><p class="lbl">Moment préféré</p><p class="mid">${esc(`${wdNames[bestDay][0].toUpperCase()}${wdNames[bestDay].slice(1)}, ${slotNames[bestSlot]}`)}</p>${achs.length ? `<p class="lbl">Succès</p><p class="mid">${achs.length}</p>` : ''}</div>
+        <div><p class="lbl">${tr('story.topGames')}</p><ol>${d.top.slice(0, 5).map(([k]) => `<li>${esc(gameOf(k).name)}</li>`).join('')}</ol></div>
+        <div><p class="lbl">${tr('friends.profile')}</p><p class="mid">${esc(pName)}</p><p class="lbl">${tr('recap.favMoment')}</p><p class="mid">${esc(`${capital(weekday(bestDay))}, ${slotNames[bestSlot]}`)}</p>${achs.length ? `<p class="lbl">${tr('tabs.achievements')}</p><p class="mid">${achs.length}</p>` : ''}</div>
       </div>
       <div class="w-card-foot"><span>${STORY_LOGO}CLRE-Launcher</span><span>${esc(range.label)}</span></div>
     </div>
@@ -218,17 +216,17 @@ async function openStory() {
   const range = recapRange();
   const from = range.from.getTime() / 1000, to = range.to.getTime() / 1000;
   const d = periodData(sessions, from, to);
-  if (!d.list.length) return toast(`Rien à raconter pour ${range.label.toLowerCase()}`);
+  if (!d.list.length) return toast(tr('story.nothing', { period: midSentence(range.label) }));
   const prev = periodData(sessions, from - (to - from), from);
   const achs = await api.achRarity(await api.achPeriod(from, to)).catch(() => []);
   const rare = achs.filter((a) => a.global != null).sort((a, b) => a.global - b.global)[0];
   const [pName, pText] = persona(d, prev.total);
-  const kind = { week: 'Ta semaine', month: 'Ton mois', year: 'Ton année' }[state.recap.mode] || 'Ta période';
+  const kind = { week: tr('story.yourWeek'), month: tr('story.yourMonth'), year: tr('story.yourYear') }[state.recap.mode] || tr('story.yourPeriod');
   const top = gameOf(d.top[0][0]);
   const tintRgb = await api.artColor(top.art.cover || top.art.header).catch(() => null);
   const tint = tintRgb ? `rgb(${tintRgb.join(',')})` : '#7b5cff';
   const diff = prev.total ? Math.round(((d.total - prev.total) / prev.total) * 100) : null;
-  toast('Préparation de ta story…');
+  toast(tr('story.preparing'));
   // Icônes de succès réellement disponibles (certaines manquent sur le serveur de Steam)
   const loads = (u) => new Promise((r) => { if (!u) return r(false); const im = new Image(); const t = setTimeout(() => r(false), 3000); im.onload = () => { clearTimeout(t); r(true); }; im.onerror = () => { clearTimeout(t); r(false); }; im.src = u; });
   const iconUrls = [...new Set(achs.map((a) => a.icon).filter(Boolean))].slice(0, 24);
@@ -246,16 +244,16 @@ function storyPlayer(slides, file) {
   const el = document.createElement('div');
   el.className = 'story';
   el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-label', 'Story récap');
+  el.setAttribute('aria-label', tr('story.title'));
   el.innerHTML = `<div class="story-stage" id="story-stage">
       <div class="story-bars">${slides.map(() => '<span><i></i></span>').join('')}</div>
       ${slides.map((s, i) => `<div class="story-slide" data-i="${i}">${s}</div>`).join('')}
-      <button type="button" class="story-nav prev" aria-label="Page précédente"></button><button type="button" class="story-nav next" aria-label="Page suivante"></button>
+      <button type="button" class="story-nav prev" aria-label="${tr('story.prev')}"></button><button type="button" class="story-nav next" aria-label="${tr('story.next')}"></button>
     </div>
     <div class="story-tools">
-      <button type="button" class="btn btn-glass" data-story="video">${ICONS.download || ''}Exporter en vidéo</button>
-      <button type="button" class="btn btn-glass" data-story="png">Image de cette page</button>
-      <button type="button" class="btn btn-glass" data-story="close">Fermer</button>
+      <button type="button" class="btn btn-glass" data-story="video">${ICONS.download || ''}${tr('story.exportVideo')}</button>
+      <button type="button" class="btn btn-glass" data-story="png">${tr('story.pageImage')}</button>
+      <button type="button" class="btn btn-glass" data-story="close">${tr('common.close')}</button>
     </div>`;
   document.body.appendChild(el);
   // Une image qui ne charge pas disparaît au lieu de laisser un trou (jaquette ou icône manquante)
@@ -292,9 +290,9 @@ function storyPlayer(slides, file) {
     const b = e.target.closest('[data-story]');
     if (!b || recording) return;
     if (b.dataset.story === 'close') return close();
-    if (b.dataset.story === 'png') { const r = stage.getBoundingClientRect(); const f = await api.capture({ x: r.x, y: r.y, width: r.width, height: r.height }, `${file}-${i + 1}`); if (f) toast('Image enregistrée'); return; }
+    if (b.dataset.story === 'png') { const r = stage.getBoundingClientRect(); const f = await api.capture({ x: r.x, y: r.y, width: r.width, height: r.height }, `${file}-${i + 1}`); if (f) toast(tr('story.imageSaved')); return; }
     if (b.dataset.story === 'video') {
-      try { recording = await recordStory(el, () => show(0), (saved) => { recording = null; el.classList.remove('recording'); if (saved) toast('Vidéo enregistrée'); }, file); } catch (err) { recording = null; el.classList.remove('recording'); toast(`Export impossible : ${err.message}`); }
+      try { recording = await recordStory(el, () => show(0), (saved) => { recording = null; el.classList.remove('recording'); if (saved) toast(tr('story.videoSaved')); }, file); } catch (err) { recording = null; el.classList.remove('recording'); toast(tr('story.exportFailed', { error: err.message })); }
     }
   };
   requestAnimationFrame(() => { el.classList.add('on'); show(0); });
@@ -308,7 +306,7 @@ function countUp(c) {
     const k = Math.max(0, Math.min(1, (t - t0) / 1600));
     const e = 1 - Math.pow(1 - k, 4);
     const v = target * e;
-    c.textContent = dec ? String(Math.round(v * 10) / 10).replace('.', ',') : String(Math.round(v));
+    c.textContent = dec ? fmtNum(v, 1) : String(Math.round(v));
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -324,7 +322,7 @@ async function recordStory(el, restart, done, file) {
   // Pas d'« avc1.640028 » (H.264 High 4.0) : Chromium le dit pris en charge mais n'en sort aucune image.
   const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
   const mime = types.find((t) => MediaRecorder.isTypeSupported(t));
-  if (!mime) { stream.getTracks().forEach((t) => t.stop()); throw new Error('aucun format vidéo disponible'); }
+  if (!mime) { stream.getTracks().forEach((t) => t.stop()); throw new Error(tr('story.noFormat')); }
   const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: mime, videoBitsPerSecond: 14e6 });
   const chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
@@ -337,7 +335,7 @@ async function recordStory(el, restart, done, file) {
     raf = requestAnimationFrame(draw);
   };
   el.classList.add('recording');
-  toast('Enregistrement de la story… laisse la fenêtre ouverte');
+  toast(tr('story.recording'));
   draw();
   rec.start(500);
   restart();
@@ -348,9 +346,9 @@ async function recordStory(el, restart, done, file) {
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunks, { type: mime });
         // Une vidéo vide ne doit pas être proposée à l'enregistrement : on prévient à la place
-        if (!blob.size) { toast('Export impossible : la vidéo est vide'); done(null); return; }
+        if (!blob.size) { toast(tr('story.emptyVideo')); done(null); return; }
         const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
-        try { done(await api.saveVideo(await blob.arrayBuffer(), file, ext)); } catch (err) { toast(`Export impossible : ${err.message}`); done(null); }
+        try { done(await api.saveVideo(await blob.arrayBuffer(), file, ext)); } catch (err) { toast(tr('story.exportFailed', { error: err.message })); done(null); }
       };
       setTimeout(() => rec.stop(), 400);
     },

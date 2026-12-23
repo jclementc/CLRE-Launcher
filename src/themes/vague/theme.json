@@ -57,5 +57,13 @@
       "label": "Vagues immobiles",
       "default": false
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Wave",
+      "description": "2000s home console menu: categories in a row, vertical lists, rippling glowing waves.",
+      "options": { "list": "Library as a vertical list", "still": "Still waves" },
+      "schemes": { "Bleu nuit": "Midnight blue", "Rouge": "Red", "Vert": "Green", "Violet": "Purple", "Or": "Gold", "Argent": "Silver" }
+    }
+  }
 }

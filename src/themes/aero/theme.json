@@ -81,5 +81,13 @@
       "label": "Reflet sous les jaquettes",
       "default": true
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Aero",
+      "description": "Frutiger Aero look: bright sky, frosted glass, shiny buttons, bubbles and reflections.",
+      "options": { "bubbles": "Rising bubbles", "reflect": "Reflection under covers" },
+      "schemes": { "Ciel": "Sky", "Océan": "Ocean", "Prairie": "Meadow", "Aurore": "Aurora" }
+    }
+  }
 }

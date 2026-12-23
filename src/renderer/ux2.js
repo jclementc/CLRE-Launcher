@@ -4,7 +4,7 @@
 
 // ---------- 1 · Fiche d'un jeu : 4 onglets ----------
 const TAB_GROUP = { news: 'overview', shots: 'overview', sessions: 'activity', journal: 'activity', perf: 'activity', saves: 'files', mods: 'files' };
-const SUBS = { activity: [['sessions', 'Sessions'], ['journal', 'Journal'], ['perf', 'Performances']], files: [['saves', 'Sauvegardes'], ['mods', 'Mods']] };
+const SUBS = { activity: [['sessions', tr('tabs.sessions')], ['journal', tr('journal.title')], ['perf', tr('perf.title')]], files: [['saves', tr('nav.saves')], ['mods', tr('nav.mods')]] };
 const _gameTabsU = gameTabs;
 const _gameTabContentU = gameTabContent;
 function withTab(tab, fn) { const keep = state.route.tab; state.route.tab = tab; try { return fn(); } finally { state.route.tab = keep; } }
@@ -13,9 +13,9 @@ gameTabs = function (g) {
   // On garde les onglets que la fiche propose vraiment (succès seulement si Steam, mods seulement si Workshop…)
   const avail = new Set([...withTab(state.route.tab, () => _gameTabsU(g)).matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]));
   const cur = state.route.tab || 'overview';
-  const tabs = [['overview', 'Aperçu'], ...(avail.has('achievements') ? [['achievements', 'Succès']] : []), ['activity', 'Activité'], ['files', 'Fichiers']]
+  const tabs = [['overview', tr('tabs.overview')], ...(avail.has('achievements') ? [['achievements', tr('tabs.achievements')]] : []), ['activity', tr('activity.title')], ['files', tr('tabs.files')]]
     .filter(([id]) => id !== 'files' || avail.has('saves') || avail.has('mods'));
-  return `<nav class="tabs" aria-label="Sections du jeu">${tabs.map(([id, l]) => `<button type="button" class="${cur === id ? 'on' : ''}" data-tab="${id}">${l}</button>`).join('')}</nav>`;
+  return `<nav class="tabs" aria-label="${tr('tabs.aria')}">${tabs.map(([id, l]) => `<button type="button" class="${cur === id ? 'on' : ''}" data-tab="${id}">${l}</button>`).join('')}</nav>`;
 };
 // eslint-disable-next-line no-global-assign
 gameTabContent = function (g) {
@@ -42,8 +42,8 @@ document.addEventListener('click', (e) => {
 function overviewExtras(g) {
   const avail = withTab('overview', () => _gameTabsU(g));
   let html = '';
-  if (/data-tab="news"/.test(avail)) { const n = withTab('news', () => _gameTabContentU(g)); if (n && !/class="empty"/.test(n)) html += `<section class="stack ov-extra"><h2 class="section">Actualités</h2>${n}</section>`; }
-  if (/data-tab="shots"/.test(avail)) { const s = withTab('shots', () => _gameTabContentU(g)); if (s && !/class="empty"/.test(s)) html += `<section class="stack ov-extra"><h2 class="section">Tes captures</h2>${s}</section>`; }
+  if (/data-tab="news"/.test(avail)) { const n = withTab('news', () => _gameTabContentU(g)); if (n && !/class="empty"/.test(n)) html += `<section class="stack ov-extra"><h2 class="section">${tr('tabs.news')}</h2>${n}</section>`; }
+  if (/data-tab="shots"/.test(avail)) { const s = withTab('shots', () => _gameTabContentU(g)); if (s && !/class="empty"/.test(s)) html += `<section class="stack ov-extra"><h2 class="section">${tr('tabs.yourShots')}</h2>${s}</section>`; }
   return html;
 }
 
@@ -58,9 +58,9 @@ function homeSections() {
 function openHomeCustomizer() {
   const names = [...new Set([...homeSections().map((x) => x.name), ...(state.local.homeHidden || [])])];
   const hid = homeHidden();
-  modal(`<h2>Personnaliser l’accueil</h2><p>Choisis les rangées que tu veux voir sur « Pour toi ».</p>
+  modal(`<h2>${tr('home.customize')}</h2><p>${tr('home.customizeHint')}</p>
     <div class="home-toggles">${names.map((n) => `<label class="row row-switch hc"><span class="row-label">${esc(n)}</span><input type="checkbox" data-home-sec="${esc(n)}" ${hid.has(n) ? '' : 'checked'}></label>`).join('')}</div>
-    <div class="m-actions"><button type="button" class="btn btn-primary" data-close>Terminé</button></div>`, (dlg) => {
+    <div class="m-actions"><button type="button" class="btn btn-primary" data-close>${tr('home.doneBtn')}</button></div>`, (dlg) => {
     dlg.addEventListener('change', (e) => {
       const n = e.target.dataset.homeSec;
       if (!n) return;
@@ -76,7 +76,7 @@ function openHomeCustomizer() {
 // ---------- 3 · Une seule recherche ----------
 const shopViews = ['shop', 'shopapp', 'wishlist'];
 const searchBox = document.getElementById('search');
-const setSearchHint = () => { searchBox.placeholder = shopViews.includes(state.route.view) ? 'Rechercher sur le magasin Steam' : 'Rechercher'; };
+const setSearchHint = () => { searchBox.placeholder = shopViews.includes(state.route.view) ? tr('search.store') : tr('search.library'); };
 searchBox.addEventListener('input', (e) => { if (shopViews.includes(state.route.view)) e.stopImmediatePropagation(); }, true);
 searchBox.addEventListener('keydown', (e) => {
   if (!shopViews.includes(state.route.view)) return;
@@ -131,7 +131,13 @@ function autoSavePrefs(form, now) {
     if (f.get('clearKey')) { patch.apiKey = null; resync = true; }
     if (f.get('sgdbKey')) { patch.sgdbKey = String(f.get('sgdbKey')).trim(); form.querySelector('[name="sgdbKey"]').value = ''; }
     if (f.get('clearSgdbKey')) patch.sgdbKey = null;
-    await api.setPrefs(patch);
+    const lang = form.querySelector('[name="language"]');
+    const newLang = lang && !lang.querySelector(`option[value="${lang.value}"]`).defaultSelected;
+    if (newLang) sessionStorage.setItem('reopen-settings', '1');
+    // Le processus principal recharge la page si la langue affichée change ; sinon le repère ne sert à rien
+    const saved = await api.setPrefs(patch);
+    if (saved && saved.reload) return;
+    sessionStorage.removeItem('reopen-settings');
     if (state.prefs) state.prefs.settings = { ...(state.prefs.settings || {}), ...patch.settings };
     if (typeof applyLook === 'function') applyLook();
     form.classList.remove('dirty');
@@ -147,7 +153,7 @@ new MutationObserver(() => {
   if (!form || form.dataset.auto) return;
   form.dataset.auto = '1';
   const foot = form.querySelector('.prefs-foot');
-  if (foot) foot.innerHTML = '<span class="prefs-saved">Enregistré</span><span class="prefs-hint">Les changements s’appliquent tout de suite</span><button type="button" class="btn btn-ghost" data-close-prefs>Fermer</button>';
+  if (foot) foot.innerHTML = `<span class="prefs-saved">${tr('set.savedAuto')}</span><span class="prefs-hint">${tr('set.autoApply')}</span><button type="button" class="btn btn-ghost" data-close-prefs>${tr('common.close')}</button>`;
   form.addEventListener('change', (e) => { if (e.target.id !== 'prefs-q' && e.target.type !== 'password') autoSavePrefs(form, true); });
   form.addEventListener('input', (e) => { if (e.target.id !== 'prefs-q' && e.target.type !== 'password' && e.target.tagName === 'INPUT' && e.target.type === 'text') autoSavePrefs(form); });
   form.addEventListener('focusout', (e) => { if (e.target.name === 'apiKey' && e.target.value) autoSavePrefs(form, true); });
@@ -162,15 +168,15 @@ new MutationObserver(() => {
     try {
       await api.setPrefs(isSteam ? { apiKey: null } : { sgdbKey: null });
       if (state.prefs) { if (isSteam) { state.prefs.hasApiKey = false; state.prefs.apiKey = ''; } else { state.prefs.hasSgdbKey = false; state.prefs.sgdbKey = '' } }
-      if (input) { input.value = ''; input.placeholder = isSteam ? 'Colle ta clé ici' : 'Colle ta clé API ici'; }
+      if (input) { input.value = ''; input.placeholder = isSteam ? tr('account.keyPaste') : tr('set.pasteApiKey'); }
       (btn.closest('.row') || btn).remove();
       if (isSteam) { for (const k of ['friends', 'wishlist']) delete state.cache[k]; state.cache.ach = {}; sync(true); }
-      toast('Clé supprimée');
+      toast(tr('set.keyDeleted'));
       render({ quiet: true });
     } catch (err) {
       btn.disabled = false;
       console.error('[PREFS] clear key failed:', err);
-      toast('Impossible de supprimer la clé');
+      toast(tr('set.keyDeleteFailed'));
     }
   });
   // Les dossiers choisis (sauvegardes, PresentMon) remplissent des champs cachés : on enregistre aussi à la fermeture
@@ -208,8 +214,8 @@ let unread = 0;
 const bell = document.createElement('button');
 bell.type = 'button';
 bell.className = 'icon-btn bell';
-bell.setAttribute('aria-label', 'Notifications');
-bell.title = 'Notifications';
+bell.setAttribute('aria-label', tr('inbox.title'));
+bell.title = tr('inbox.title');
 bell.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="badge" hidden></span>';
 const right = document.querySelector('.topbar-right');
 right.insertBefore(bell, right.querySelector('[data-act="couch"]'));
@@ -217,11 +223,11 @@ right.insertBefore(bell, right.querySelector('[data-act="couch"]'));
 const upBtn = document.createElement('button');
 upBtn.type = 'button';
 upBtn.className = 'btn btn-light up-btn';
-upBtn.textContent = 'Mettre à jour';
+upBtn.textContent = tr('common.update');
 upBtn.hidden = true;
 right.insertBefore(upBtn, bell);
 upBtn.addEventListener('click', () => openLauncherUpdate());
-const showUpdate = (u) => { upBtn.hidden = !u; if (u) upBtn.title = `CLRE-Launcher ${u.latest} est disponible`; };
+const showUpdate = (u) => { upBtn.hidden = !u; if (u) upBtn.title = tr('inbox.available', { version: u.latest }); };
 api.onLauncherUpdate(showUpdate);
 api.foundUpdate().then(showUpdate).catch(() => {});
 const seenKey = () => Number(state.local.inboxSeen || 0);
@@ -240,9 +246,9 @@ function toggleInbox() {
   const p = document.createElement('div');
   p.id = 'inbox';
   p.className = 'inbox';
-  const ago = (t) => (typeof fmtRel === 'function' ? fmtRel(Math.floor(t / 1000)) : new Date(t).toLocaleString('fr-FR'));
-  p.innerHTML = `<div class="ib-head"><b>Notifications</b>${inbox.length ? '<button type="button" class="link-btn" data-ib-clear>Tout effacer</button>' : ''}</div>
-    <div class="ib-list">${inbox.length ? inbox.map((x, i) => `<button type="button" class="ib-item ${x.t > seenKey() ? 'new' : ''}" data-ib="${i}"><span class="ib-ic">${KIND_ICON[x.kind] || ICONS.star}</span><span class="ib-txt"><b>${esc(x.title)}</b><span>${esc(x.body || '')}</span><small>${esc(ago(x.t))}</small></span></button>`).join('') : '<div class="ib-empty">Rien de nouveau. Téléchargements, promos, soirées et récaps apparaîtront ici.</div>'}</div>`;
+  const ago = (t) => fmtRel(Math.floor(t / 1000));
+  p.innerHTML = `<div class="ib-head"><b>${tr('inbox.title')}</b>${inbox.length ? `<button type="button" class="link-btn" data-ib-clear>${tr('inbox.clear')}</button>` : ''}</div>
+    <div class="ib-list">${inbox.length ? inbox.map((x, i) => `<button type="button" class="ib-item ${x.t > seenKey() ? 'new' : ''}" data-ib="${i}"><span class="ib-ic">${KIND_ICON[x.kind] || ICONS.star}</span><span class="ib-txt"><b>${esc(x.title)}</b><span>${esc(x.body || '')}</span><small>${esc(ago(x.t))}</small></span></button>`).join('') : `<div class="ib-empty">${tr('inbox.empty')}</div>`}</div>`;
   document.body.appendChild(p);
   const r = bell.getBoundingClientRect();
   p.style.top = `${r.bottom + 8}px`;
@@ -279,7 +285,7 @@ render = function (opts) {
   if (state.route.view === 'home') {
     const hid = homeHidden();
     homeSections().forEach(({ el, name }) => { el.hidden = hid.has(name); });
-    if (!document.getElementById('home-custom')) document.getElementById('view').insertAdjacentHTML('beforeend', `<div class="home-custom" id="home-custom"><button type="button" class="btn btn-ghost" data-act="home-custom">Personnaliser l’accueil</button>${hid.size ? `<small>${hid.size} rangée${hid.size > 1 ? 's' : ''} masquée${hid.size > 1 ? 's' : ''}</small>` : ''}</div>`);
+    if (!document.getElementById('home-custom')) document.getElementById('view').insertAdjacentHTML('beforeend', `<div class="home-custom" id="home-custom"><button type="button" class="btn btn-ghost" data-act="home-custom">${tr('home.customize')}</button>${hid.size ? `<small>${tr('home.hiddenRows', { n: hid.size })}</small>` : ''}</div>`);
   }
   // L'image de la fiche reçoit le nom de la transition
   const hero = document.querySelector('#game-hero img.bg');

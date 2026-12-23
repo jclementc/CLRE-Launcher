@@ -134,9 +134,9 @@ function showSplash(g) {
     <div class="splash-body">
       ${g.art.logo ? `<img class="splash-logo" src="${esc(g.art.logo)}" alt="${esc(g.name)}">` : ''}<h1 class="splash-title" ${g.art.logo ? 'hidden' : ''}>${esc(g.name)}</h1>
       <div class="splash-bar"><span></span></div>
-      <p class="splash-text" id="splash-text">Lancement via ${esc(storeOf(g))}…</p>
+      <p class="splash-text" id="splash-text">${tr('splash.via', { store: esc(storeOf(g)) })}</p>
     </div>
-    <button type="button" class="splash-close" aria-label="Masquer">Masquer</button>`;
+    <button type="button" class="splash-close" aria-label="${tr('splash.hide')}">${tr('splash.hide')}</button>`;
   el.querySelector('.splash-close').onclick = () => closeSplash();
   const lg = el.querySelector('.splash-logo');
   if (lg) lg.onerror = () => { lg.remove(); el.querySelector('.splash-title').hidden = false; };
@@ -147,7 +147,7 @@ function showSplash(g) {
     const running = (state.running || []).includes(g.key);
     if (running && !el.classList.contains('ready')) {
       el.classList.add('ready');
-      const t = el.querySelector('#splash-text'); if (t) t.textContent = 'Bonne partie';
+      const t = el.querySelector('#splash-text'); if (t) t.textContent = tr('splash.enjoy');
       setTimeout(() => closeSplash(), 1600);
     } else if (Date.now() - t0 > 25000) closeSplash();
   }, 300) };
@@ -184,13 +184,13 @@ function journalHtml(events, onlyKey) {
   const out = [];
   for (const k of shown) {
     const d = new Date(k + 'T12:00:00');
-    const m = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-    if (m !== month) { month = m; out.push(`<h2 class="section journal-month">${esc(m[0].toUpperCase() + m.slice(1))}</h2>`); }
-    const label = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' });
+    const m = fmtDay(d, { month: 'long', year: 'numeric' });
+    if (m !== month) { month = m; out.push(`<h2 class="section journal-month">${esc(capital(m))}</h2>`); }
+    const label = `${weekday(d.getDay())} ${d.getDate()}`;
     const entries = [...days.get(k)].map(([key, x]) => {
       const g = byId(key);
       const name = g ? g.name : key;
-      const bits = [x.secs >= 60 ? fmtDur(x.secs) + ' de jeu' : '', x.ach.length ? `${x.ach.length} succès` : '', x.shots.length ? `${x.shots.length} capture${x.shots.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+      const bits = [x.secs >= 60 ? fmtDur(x.secs) + tr('journal.played') : '', x.ach.length ? tr('journal.ach', { n: x.ach.length }) : '', x.shots.length ? tr('shots.count', { n: x.shots.length }) : ''].filter(Boolean).join(' · ');
       return `<div class="j-entry">
         ${onlyKey ? '' : `<button type="button" class="j-cover" data-open="${esc(key)}" aria-label="${esc(name)}">${g && g.art.cover ? `<img src="${esc(g.art.cover)}" alt="" loading="lazy">` : ''}</button>`}
         <div class="j-body">
@@ -202,37 +202,37 @@ function journalHtml(events, onlyKey) {
     }).join('');
     out.push(`<section class="j-day"><span class="j-date">${esc(label[0].toUpperCase() + label.slice(1))}</span><div class="j-list">${entries}</div></section>`);
   }
-  if (keys.length > shown.length) out.push(`<button type="button" class="btn btn-ghost" data-act="journal-more">Afficher plus</button>`);
+  if (keys.length > shown.length) out.push(`<button type="button" class="btn btn-ghost" data-act="journal-more">${tr('journal.more')}</button>`);
   return out.join('');
 }
 VIEWS.journal = () => {
   const ev = load('journalAll', null, () => api.journal());
-  const head = `<div class="toolbar"><div class="stack-6"><h1>Journal</h1><span class="sub">Tes sessions, succès et captures, jour par jour</span></div></div>`;
+  const head = `<div class="toolbar"><div class="stack-6"><h1>${tr('journal.title')}</h1><span class="sub">${tr('journal.sub')}</span></div></div>`;
   if (ev === 'loading') return head + loading();
-  if (!Array.isArray(ev) || !ev.length) return head + emptyBox('Ton journal est vide', 'Il se remplit avec tes parties, tes succès Steam et tes captures');
+  if (!Array.isArray(ev) || !ev.length) return head + emptyBox(tr('journal.empty'), tr('journal.emptyHint'));
   return head + `<div class="journal">${journalHtml(ev)}</div>`;
 };
 
 // ---------- Vitrine des succès rares ----------
 VIEWS.showcase = () => {
   const s = load('showcase', null, () => api.showcase());
-  const head = `<div class="toolbar"><div class="stack-6"><h1>Vitrine</h1><span class="sub">Tes succès les plus rares, comparés à tous les joueurs Steam</span></div></div>`;
-  if (s === 'loading') return head + `<p class="section-sub">Récupération des statistiques mondiales de tes jeux, une seule fois par semaine…</p>` + loading();
-  if (!s || s.error) return head + emptyBox('Vitrine indisponible', (s && s.error) || 'Réessaie dans un instant');
-  if (!s.total) return head + emptyBox('Pas encore de succès', 'Les succès de tes jeux Steam apparaissent ici dès qu’ils sont débloqués');
-  const pct = (v) => (v < 0.1 ? '< 0,1' : String(Math.round(v * 10) / 10).replace('.', ','));
+  const head = `<div class="toolbar"><div class="stack-6"><h1>${tr('showcase.title')}</h1><span class="sub">${tr('showcase.sub')}</span></div></div>`;
+  if (s === 'loading') return head + `<p class="section-sub">${tr('showcase.loading')}</p>` + loading();
+  if (!s || s.error) return head + emptyBox(tr('showcase.unavailable'), (s && s.error) || tr('showcase.retrySoon'));
+  if (!s.total) return head + emptyBox(tr('showcase.none'), tr('showcase.noneHint'));
+  const pct = (v) => fmtPct(v < 0.1 ? `< ${fmtNum(0.1, 1)}` : fmtRare(v));
   const top = s.rarest.slice(0, 10);
   return head + `<div class="stats">
-      <div><span class="k">Succès débloqués</span><span class="v">${s.total}</span><span class="sub">sur ${s.games} jeux</span></div>
-      <div><span class="k">Succès rares</span><span class="v">${s.under5}</span><span class="sub">obtenus par moins de 5 % des joueurs</span></div>
-      <div><span class="k">Jeux à 100 %</span><span class="v">${s.perfect.length}</span><span class="sub">${s.perfect.slice(0, 2).map((k) => esc((byId(k) || {}).name || '')).join(', ')}</span></div>
-      ${top[0] ? `<div><span class="k">Le plus rare</span><span class="v">${pct(top[0].global)} %</span><span class="sub">${esc(top[0].name)}</span></div>` : ''}
+      <div><span class="k">${tr('showcase.unlocked')}</span><span class="v">${s.total}</span><span class="sub">${tr('showcase.overGames', { n: s.games })}</span></div>
+      <div><span class="k">${tr('showcase.rare')}</span><span class="v">${s.under5}</span><span class="sub">${tr('showcase.under5')}</span></div>
+      <div><span class="k">${tr('showcase.perfect')}</span><span class="v">${s.perfect.length}</span><span class="sub">${s.perfect.slice(0, 2).map((k) => esc((byId(k) || {}).name || '')).join(', ')}</span></div>
+      ${top[0] ? `<div><span class="k">${tr('showcase.rarest')}</span><span class="v">${pct(top[0].global)}</span><span class="sub">${esc(top[0].name)}</span></div>` : ''}
     </div>
-    <section class="stack"><h2 class="section">Top 10</h2><div class="showcase">${top.map((a, i) => `<button type="button" class="sc-card ${i < 3 ? 'podium' : ''}" data-open="${esc(a.key)}">
+    <section class="stack"><h2 class="section">${tr('showcase.top10')}</h2><div class="showcase">${top.map((a, i) => `<button type="button" class="sc-card ${i < 3 ? 'podium' : ''}" data-open="${esc(a.key)}">
       <span class="sc-rank">${i + 1}</span><img src="${esc(a.icon)}" alt="" loading="lazy">
-      <span class="sc-body"><span class="t">${esc(a.name)}</span><span class="s">${esc(a.game)}${a.t ? ` · ${new Date(a.t * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</span></span>
-      <span class="sc-pct"><b>${pct(a.global)} %</b><small>des joueurs</small></span></button>`).join('')}</div></section>
-    ${s.rarest.length > 10 ? `<section class="stack"><h2 class="section">Aussi très rares</h2><div class="ach-list">${s.rarest.slice(10).map((a) => `<div class="ach"><img src="${esc(a.icon)}" alt="" loading="lazy"><div class="info"><span class="t">${esc(a.name)}</span><span class="s">${esc(a.game)}</span></div><span class="m">${pct(a.global)} %</span></div>`).join('')}</div></section>` : ''}`;
+      <span class="sc-body"><span class="t">${esc(a.name)}</span><span class="s">${esc(a.game)}${a.t ? ` · ${fmtDay(a.t * 1000, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</span></span>
+      <span class="sc-pct"><b>${pct(a.global)}</b><small>${tr('showcase.ofPlayers')}</small></span></button>`).join('')}</div></section>
+    ${s.rarest.length > 10 ? `<section class="stack"><h2 class="section">${tr('showcase.alsoRare')}</h2><div class="ach-list">${s.rarest.slice(10).map((a) => `<div class="ach"><img src="${esc(a.icon)}" alt="" loading="lazy"><div class="info"><span class="t">${esc(a.name)}</span><span class="s">${esc(a.game)}</span></div><span class="m">${pct(a.global)} %</span></div>`).join('')}</div></section>` : ''}`;
 };
 
 // ---------- Sidebar ----------
@@ -241,7 +241,7 @@ const _sidebarExtras3 = sidebarExtras;
 sidebarExtras = function (all) {
   const r = state.route;
   const item = (view, icon, label) => `<button type="button" class="nav-item ${r.view === view ? 'active' : ''}" data-nav="${view}" title="${label}">${icon}<span class="label">${label}</span></button>`;
-  return _sidebarExtras3(all) + item('journal', ICONS.journal, 'Journal') + item('showcase', ICONS.trophy, 'Vitrine');
+  return _sidebarExtras3(all) + item('journal', ICONS.journal, tr('journal.title')) + item('showcase', ICONS.trophy, tr('showcase.title'));
 };
 
 // ---------- Fiche : onglets Journal et Performances ----------
@@ -249,7 +249,7 @@ const _gameTabs3 = gameTabs;
 // eslint-disable-next-line no-global-assign
 gameTabs = function (g) {
   const tab = state.route.tab || 'overview';
-  const extra = [['journal', 'Journal'], ['perf', 'Performances']];
+  const extra = [['journal', tr('journal.title')], ['perf', tr('perf.title')]];
   return _gameTabs3(g).replace('</nav>', extra.map(([id, l]) => `<button type="button" class="${tab === id ? 'on' : ''}" data-tab="${id}">${l}</button>`).join('') + '</nav>');
 };
 state.cache.journal = {}; state.cache.perf = {};
@@ -260,7 +260,7 @@ gameTabContent = function (g) {
   if (tab === 'journal') {
     const ev = load('journal', g.key, () => api.journal(g.key));
     if (ev === 'loading') return loading();
-    if (!Array.isArray(ev) || !ev.length) return emptyBox('Rien dans le journal', 'Tes sessions, succès et captures de ce jeu apparaîtront ici');
+    if (!Array.isArray(ev) || !ev.length) return emptyBox(tr('journal.nothing'), tr('journal.nothingHint'));
     return `<div class="journal">${journalHtml(ev, g.key)}</div>`;
   }
   if (tab === 'perf') return perfHtml(g);
@@ -276,8 +276,8 @@ function sparkline(vals, max, cls) {
 function perfHtml(g) {
   const list = load('perf', g.key, () => api.perf(g.key));
   if (list === 'loading') return loading();
-  const hint = `<p class="small">Mesuré pendant chaque partie lancée avec le launcher ouvert : processeur, carte graphique, mémoire vidéo et RAM. ${settings3().presentMon ? 'Les FPS viennent de PresentMon.' : 'Pour les FPS, indique PresentMon dans les réglages.'} Les températures s’affichent si LibreHardwareMonitor tourne.</p>`;
-  if (!Array.isArray(list) || !list.length) return emptyBox('Pas encore de mesure', 'Lance une partie : le launcher relève les performances toutes les 5 secondes et les affiche ici à la fin') + hint;
+  const hint = `<p class="small">${tr('perf.hint', { fps: settings3().presentMon ? tr('perf.fpsOk') : tr('perf.fpsKo') })}</p>`;
+  if (!Array.isArray(list) || !list.length) return emptyBox(tr('perf.none'), tr('perf.noneHint')) + hint;
   const sel = Math.min(list.length - 1, state.perfSel || 0);
   const p = list[sel];
   const col = (k) => p.samples.map((x) => Number(x[k]) || 0);
@@ -286,21 +286,23 @@ function perfHtml(g) {
   const hasFps = p.samples.some((x) => x.fps);
   const hasT = p.samples.some((x) => x.cpuT || x.gpuT);
   const cell = (k, v, sub) => `<div><span class="k">${k}</span><span class="v">${v}</span>${sub ? `<span class="sub">${sub}</span>` : ''}</div>`;
-  const chart = (title, key, max, unit, cls) => `<section class="panel perf-chart"><div class="section-head"><h2>${title}</h2><span class="m">moy. ${Math.round(avg(key) || 0)} ${unit} · max ${Math.round(peak(key) || 0)} ${unit}</span></div>${sparkline(col(key), max, cls)}</section>`;
-  return `<div class="perf-head"><div class="seg-chips">${list.slice(0, 6).map((x, i) => `<button type="button" class="${i === sel ? 'on' : ''}" data-perf-sel="${i}">${esc(new Date(x.start * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))} · ${fmtDur(x.end - x.start)}</button>`).join('')}</div></div>
+  const withUnit = (v, unit) => { const n = Math.round(v || 0); return unit === '%' ? fmtPct(n) : `${n} ${unit}`; };
+  const gb = (mo) => tr('size.gb', { n: fmtRare((mo || 0) / 1024) });
+  const chart = (title, key, max, unit, cls) => `<section class="panel perf-chart"><div class="section-head"><h2>${title}</h2><span class="m">${tr('perf.chart', { avg: withUnit(avg(key), unit), max: withUnit(peak(key), unit) })}</span></div>${sparkline(col(key), max, cls)}</section>`;
+  return `<div class="perf-head"><div class="seg-chips">${list.slice(0, 6).map((x, i) => `<button type="button" class="${i === sel ? 'on' : ''}" data-perf-sel="${i}">${esc(fmtDay(x.start * 1000, { day: 'numeric', month: 'short' }))} · ${fmtDur(x.end - x.start)}</button>`).join('')}</div></div>
     <div class="stats">
-      ${hasFps ? cell('FPS moyens', Math.round(avg('fps')), `1 % bas : ${Math.round(avg('low') || 0)} FPS`) : ''}
-      ${cell('Processeur', `${Math.round(avg('cpu') || 0)} %`, `pic ${Math.round(peak('cpu') || 0)} %`)}
-      ${cell('Carte graphique', `${Math.round(avg('gpu') || 0)} %`, `pic ${Math.round(peak('gpu') || 0)} %`)}
-      ${cell('Mémoire vidéo', `${String(Math.round((avg('vram') || 0) / 102.4) / 10).replace('.', ',')} Go`, `pic ${String(Math.round((peak('vram') || 0) / 102.4) / 10).replace('.', ',')} Go`)}
-      ${cell('RAM utilisée', `${String(Math.round((avg('ram') || 0) / 102.4) / 10).replace('.', ',')} Go`, '')}
-      ${hasT ? cell('Températures', `${Math.round(avg('cpuT') || 0)}° / ${Math.round(avg('gpuT') || 0)}°`, 'processeur / carte graphique') : ''}
+      ${hasFps ? cell(tr('perf.avgFps'), Math.round(avg('fps')), tr('perf.low', { n: Math.round(avg('low') || 0) })) : ''}
+      ${cell(tr('perf.cpu'), withUnit(avg('cpu'), '%'), tr('perf.peakPct', { n: Math.round(peak('cpu') || 0) }))}
+      ${cell(tr('perf.gpu'), withUnit(avg('gpu'), '%'), tr('perf.peakPct', { n: Math.round(peak('gpu') || 0) }))}
+      ${cell(tr('perf.vram'), gb(avg('vram')), tr('perf.peak', { v: gb(peak('vram')) }))}
+      ${cell(tr('perf.ram'), gb(avg('ram')), '')}
+      ${hasT ? cell(tr('perf.temps'), `${Math.round(avg('cpuT') || 0)}° / ${Math.round(avg('gpuT') || 0)}°`, tr('perf.tempsSub')) : ''}
     </div>
     <div class="perf-grid">
-      ${hasFps ? chart('Images par seconde', 'fps', Math.max(60, peak('fps') || 60), 'FPS', 'fps') : ''}
-      ${chart('Carte graphique', 'gpu', 100, '%', 'gpu')}
-      ${chart('Processeur', 'cpu', 100, '%', 'cpu')}
-      ${hasT ? chart('Température GPU', 'gpuT', 100, '°C', 'temp') : ''}
+      ${hasFps ? chart(tr('perf.fps'), 'fps', Math.max(60, peak('fps') || 60), 'FPS', 'fps') : ''}
+      ${chart(tr('perf.gpu'), 'gpu', 100, '%', 'gpu')}
+      ${chart(tr('perf.cpu'), 'cpu', 100, '%', 'cpu')}
+      ${hasT ? chart(tr('perf.gpuTemp'), 'gpuT', 100, '°C', 'temp') : ''}
     </div>${hint}`;
 }
 api.onPerfSaved((key) => { delete state.cache.perf[key]; if (state.route.view === 'game' && state.route.id === key) render({ quiet: true }); });
@@ -316,15 +318,16 @@ recapRange = function () {
   const d = new Date();
   const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) + r.offset * 7);
   const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
-  const f = (x, o) => x.toLocaleDateString('fr-FR', o);
-  const label = monday.getMonth() === sunday.getMonth() ? `Du ${monday.getDate()} au ${f(sunday, { day: 'numeric', month: 'long' })}` : `Du ${f(monday, { day: 'numeric', month: 'short' })} au ${f(sunday, { day: 'numeric', month: 'short' })}`;
+  const f = (x, o) => fmtDay(x, o);
+  const label = getLang() !== 'fr' ? new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'short' }).formatRange(monday, sunday)
+    : monday.getMonth() === sunday.getMonth() ? tr('recap.range', { from: monday.getDate(), to: f(sunday, { day: 'numeric', month: 'long' }) }) : tr('recap.range', { from: f(monday, { day: 'numeric', month: 'short' }), to: f(sunday, { day: 'numeric', month: 'short' }) });
   return { from: monday, to: new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7), label, file: `recap-semaine-${dayKey(monday.getTime() / 1000)}` };
 };
 const _recapView = VIEWS.recap;
 VIEWS.recap = () => {
   let html = _recapView();
-  html = html.replace('<button type="button" class="' + (state.recap.mode === 'month' ? 'on' : '') + '" data-recap-mode="month">', `<button type="button" class="${state.recap.mode === 'week' ? 'on' : ''}" data-recap-mode="week">Semaine</button><button type="button" class="${state.recap.mode === 'month' ? 'on' : ''}" data-recap-mode="month">`);
-  return html.replace('<div class="actions"><div class="seg-chips">', `<div class="actions"><button type="button" class="btn btn-primary" data-act="story">${ICONS.play || ''}Voir ma story</button><div class="seg-chips">`);
+  html = html.replace('<button type="button" class="' + (state.recap.mode === 'month' ? 'on' : '') + '" data-recap-mode="month">', `<button type="button" class="${state.recap.mode === 'week' ? 'on' : ''}" data-recap-mode="week">${tr('recap.week')}</button><button type="button" class="${state.recap.mode === 'month' ? 'on' : ''}" data-recap-mode="month">`);
+  return html.replace('<div class="actions"><div class="seg-chips">', `<div class="actions"><button type="button" class="btn btn-primary" data-act="story">${ICONS.play || ''}${tr('recap.story')}</button><div class="seg-chips">`);
 };
 
 // ---------- Actions ----------
@@ -355,18 +358,18 @@ settingsSystem = function (prefs) {
   state.prefs = prefs;
   const s = prefs.settings || {};
   const cb = (name, on, label) => `<label class="check"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}> ${label}</label>`;
-  return _settingsSystem3(prefs).replace('<fieldset class="field set"><legend>Notifications Windows</legend>', `<fieldset class="field set"><legend>Effets</legend>
-      ${cb('liveBanners', s.liveBanners !== false, 'Bannières vivantes : le trailer prend le relais de l’image')}
-      ${cb('gameTint', s.gameTint !== false, 'La couleur de l’interface suit le jeu affiché')}
+  return _settingsSystem3(prefs).replace(`<fieldset class="field set" data-set="notif">`, `<fieldset class="field set" data-set="effects"><legend>${tr('set.effects')}</legend>
+      ${cb('liveBanners', s.liveBanners !== false, tr('set.liveBanners'))}
+      ${cb('gameTint', s.gameTint !== false, tr('set.gameTint'))}
     </fieldset>
-    <fieldset class="field set"><legend>Notifications Windows</legend>
-      ${cb('n_recaps', (s.notify || {}).recaps !== false, 'Mon récap de la semaine, du mois ou de l’année est prêt')}`)
-    .replace('<fieldset class="field set"><legend>Sauvegardes de jeux</legend>', `<fieldset class="field set"><legend>Performances</legend>
-      <div class="pick"><span class="path" id="pm-path">${esc(s.presentMon || 'PresentMon non indiqué (FPS désactivés)')}</span><button type="button" class="btn btn-ghost" data-act="pick-presentmon">Choisir…</button></div>
+    <fieldset class="field set" data-set="notif">
+      ${cb('n_recaps', (s.notify || {}).recaps !== false, tr('set.nRecaps'))}`)
+    .replace(`<fieldset class="field set" data-set="saves">`, `<fieldset class="field set" data-set="perf"><legend>${tr('set.perf')}</legend>
+      <div class="pick"><span class="path" id="pm-path">${esc(s.presentMon || tr('set.pmNone'))}</span><button type="button" class="btn btn-ghost" data-act="pick-presentmon">${tr('common.choose')}</button></div>
       <input type="hidden" name="presentMon" value="${esc(s.presentMon || '')}">
-      <small>PresentMon est l’outil gratuit d’Intel qui mesure les FPS (github.com/GameTechDev/PresentMon). Il peut demander de lancer le launcher en administrateur. Processeur, carte graphique et RAM sont mesurés sans rien installer</small>
+      <small>${tr('set.pmHelp')}</small>
     </fieldset>
-    <fieldset class="field set"><legend>Sauvegardes de jeux</legend>`);
+    <fieldset class="field set" data-set="saves">`);
 };
 const _readExtra3 = readExtraSettings;
 // eslint-disable-next-line no-global-assign
@@ -384,15 +387,15 @@ readExtraSettings = function (f) {
 Object.assign(ICONS, { tag: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>' });
 VIEWS.tags = () => {
   const list = tagCounts();
-  const head = `<div class="toolbar"><div class="stack-6"><h1>Tags</h1><span class="sub">${list.length} tags Steam dans ta bibliothèque · clique pour voir les jeux</span></div>
-    ${list.length > TAGS_TOP ? '<label class="search tag-search"><span class="sr-only">Chercher un tag</span><input type="search" id="tag-q" placeholder="Chercher un tag" autocomplete="off"></label>' : ''}</div>`;
-  if (!list.length) return head + emptyBox('Pas encore de tags', 'Ils arrivent du magasin Steam juste après la synchronisation');
+  const head = `<div class="toolbar"><div class="stack-6"><h1>${tr('tags.title')}</h1><span class="sub">${tr('tags.sub', { n: list.length })}</span></div>
+    ${list.length > TAGS_TOP ? `<label class="search tag-search"><span class="sr-only">${tr('tags.search')}</span><input type="search" id="tag-q" placeholder="${tr('tags.search')}" autocomplete="off"></label>` : ''}</div>`;
+  if (!list.length) return head + emptyBox(tr('tags.none'), tr('tags.noneHint'));
   const max = list[0][1];
   const chip = ([id, n]) => `<button type="button" class="tag-chip" data-act="tag" data-id="${id}" data-name="${esc(tagName(id).toLowerCase())}" style="--w:${Math.max(6, (n / max) * 100)}%"><span class="nm">${esc(tagName(id))}</span><span class="n num">${n}</span></button>`;
   const top = list.slice(0, TAGS_TOP), rest = list.slice(TAGS_TOP);
   return head + `<div class="tag-cloud" id="tag-cloud">${top.map(chip).join('')}<div class="tag-rest" ${state.tagsAll ? '' : 'hidden'}>${rest.map(chip).join('')}</div></div>
-    ${rest.length ? `<button type="button" class="link-btn tag-more" data-act="tags-all">${state.tagsAll ? 'Afficher moins' : `Afficher les ${rest.length} autres`}</button>` : ''}
-    <p class="tag-none" hidden>Aucun tag ne correspond</p>`;
+    ${rest.length ? `<button type="button" class="link-btn tag-more" data-act="tags-all">${state.tagsAll ? tr('tags.less') : tr('tags.others', { n: rest.length })}</button>` : ''}
+    <p class="tag-none" hidden>${tr('tags.noMatch')}</p>`;
 };
 // Les 30 tags les plus courants d'abord ; la recherche fouille aussi dans les autres
 const TAGS_TOP = 30;
@@ -413,13 +416,13 @@ const _sidebarExtrasTags = sidebarExtras;
 // eslint-disable-next-line no-global-assign
 sidebarExtras = function (all) {
   const r = state.route;
-  return _sidebarExtrasTags(all) + `<button type="button" class="nav-item ${r.view === 'tags' ? 'active' : ''}" data-nav="tags" title="Tags">${ICONS.tag}<span class="label">Tags</span></button>`;
+  return _sidebarExtrasTags(all) + `<button type="button" class="nav-item ${r.view === 'tags' ? 'active' : ''}" data-nav="tags" title="${tr('tags.title')}">${ICONS.tag}<span class="label">${tr('tags.title')}</span></button>`;
 };
 const _gamePanelsTags = gamePanels;
 // eslint-disable-next-line no-global-assign
 gamePanels = function (g) {
   const t = (g.tags || []).filter((id) => tagName(id));
-  const panel = t.length ? `<section class="panel"><h2>Tags</h2><div class="mood-tags">${t.map((id) => `<button type="button" class="tag-toggle" data-act="tag" data-id="${id}" title="Voir tous les jeux « ${esc(tagName(id))} »">${esc(tagName(id))}</button>`).join('')}</div></section>` : '';
+  const panel = t.length ? `<section class="panel"><h2>${tr('tags.title')}</h2><div class="mood-tags">${t.map((id) => `<button type="button" class="tag-toggle" data-act="tag" data-id="${id}" title="${tr('tags.seeAll', { name: esc(tagName(id)) })}">${esc(tagName(id))}</button>`).join('')}</div></section>` : '';
   return panel + _gamePanelsTags(g);
 };
 const _doActionTags = doAction;

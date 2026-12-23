@@ -121,5 +121,13 @@
     "Bonbon nuit": "dark",
     "Lilas nuit": "dark",
     "Pêche nuit": "dark"
+  },
+  "translations": {
+    "en": {
+      "name": "Heart",
+      "description": "Candy pink and girly: slanted white stripes, small heart pattern, white cards with pink edges, thick-edged stickers, small caps.",
+      "options": { "hearts": "Small heart pattern in the corners", "doodles": "Little doodles and stickers" },
+      "schemes": { "Bonbon": "Candy", "Lilas": "Lilac", "Pêche": "Peach", "Menthe": "Mint", "Bonbon nuit": "Candy night", "Lilas nuit": "Lilac night", "Pêche nuit": "Peach night" }
+    }
   }
 }

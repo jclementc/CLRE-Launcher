@@ -28,16 +28,18 @@
   <div class="game" id="game" hidden><span class="lamp"></span><span class="t" id="name"></span><span class="m" id="dur"></span></div>
   <div class="msg" id="msg" hidden></div>
 </div>
+<script src="../i18n/fr.js"></script>
+<script src="../i18n/en.js"></script>
+<script src="../i18n/index.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   let info = null;
   const pad = (n) => String(n).padStart(2, '0');
-  function dur(ms) { const m = Math.floor(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${pad(m % 60)}`; }
   function tick() {
     const d = new Date();
     $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    $('date').textContent = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    if (info && info.game) $('dur').textContent = dur(Date.now() - info.start);
+    $('date').textContent = d.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
+    if (info && info.game) $('dur').textContent = fmtMin(Math.floor((Date.now() - info.start) / 60000));
   }
   window.overlay.on((v) => {
     info = v;

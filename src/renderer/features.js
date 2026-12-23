@@ -3,7 +3,7 @@
    liste de souhaits, stockage, progression, jeux ajoutés à la main et mode canapé.
    Chargé après app.js, dont il réutilise l'état et les utilitaires. */
 
-Object.assign(STORE_NAME, { gog: 'GOG', ubisoft: 'Ubisoft Connect', ea: 'EA app', xbox: 'Xbox', battlenet: 'Battle.net', riot: 'Riot', amazon: 'Amazon Games', itch: 'itch.io', custom: 'Ajouté à la main' });
+Object.assign(STORE_NAME, { gog: 'GOG', ubisoft: 'Ubisoft Connect', ea: 'EA app', xbox: 'Xbox', battlenet: 'Battle.net', riot: 'Riot', amazon: 'Amazon Games', itch: 'itch.io', custom: tr('game.addedManually') });
 Object.assign(ICONS, {
   activity: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
   image: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>',
@@ -13,7 +13,7 @@ Object.assign(ICONS, {
   check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
 });
 
-const STATUSES = { todo: 'À faire', playing: 'En cours', done: 'Terminé', dropped: 'Abandonné' };
+const STATUSES = { todo: tr('status.todo'), playing: tr('common.running'), done: tr('status.done'), dropped: tr('status.dropped') };
 state.cache = { news: {}, ach: {}, shots: {} };
 state.downloads = [];
 state.local.status = state.local.status || {};
@@ -22,9 +22,11 @@ state.local.notes = state.local.notes || {};
 const statusOf = (g) => (state.local.status || {})[g.key] || '';
 // Les mises à jour seulement prévues par Steam ne s'affichent pas sur les jaquettes
 const dlOf = (g) => state.downloads.find((d) => d.key === g.key && d.phase !== 'scheduled');
-const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-const fmtDur = (sec) => { const m = Math.round(sec / 60); if (m < 60) return `${m} min`; const h = Math.floor(m / 60), r = m % 60; return h >= 100 || !r ? `${Math.round(m / 60)}h` : `${h}h${String(r).padStart(2, '0')}`; };
-const needKey = (what) => emptyBox(`${what} demande ta clé Steam Web API`, 'Ajoute-la dans Compte et réglages, elle est gratuite et reste sur ton PC', `<button type="button" class="btn btn-ghost" data-act="settings">Ouvrir les réglages</button>`);
+// Part des joueurs qui ont un succès : au plus une décimale (4,2)
+const fmtRare = (v) => (Math.round(v * 10) / 10).toLocaleString(getLocale());
+const fmtDate = (ts) => fmtDay(ts * 1000, { day: 'numeric', month: 'short' });
+const fmtDur = (sec) => fmtMin(sec / 60);
+const needKey = (what) => emptyBox(tr('needKey.title', { what }), tr('needKey.hint'), `<button type="button" class="btn btn-ghost" data-act="settings">${tr('needKey.openSettings')}</button>`);
 
 // Charge une donnée asynchrone une seule fois, puis redessine sans animation.
 function load(slot, id, fn) {
@@ -41,14 +43,14 @@ const loading = () => '<div class="skeleton" style="height:120px"></div>';
 function sidebarExtras(all) {
   const r = state.route;
   const item = (view, icon, label, count) => `<button type="button" class="nav-item ${r.view === view ? 'active' : ''}" data-nav="${view}" title="${esc(label)}">${icon}<span class="label">${esc(label)}</span>${count ? `<span class="count">${count}</span>` : ''}</button>`;
-  return (state.downloads.length ? item('downloads', ICONS.download, 'Téléchargements', dlCount() || '') : '') +
-    item('screenshots', ICONS.image, 'Captures') +
-    item('storage', ICONS.disk, 'Stockage');
+  return (state.downloads.length ? item('downloads', ICONS.download, tr('nav.downloads'), dlCount() || '') : '') +
+    item('screenshots', ICONS.image, tr('nav.screenshots')) +
+    item('storage', ICONS.disk, tr('nav.storage'));
 }
 function sidebarProgress(all) {
   const r = state.route;
   const counts = Object.fromEntries(Object.keys(STATUSES).map((s) => [s, all.filter((g) => statusOf(g) === s).length]));
-  return `<p class="nav-title">Progression</p>` + Object.entries(STATUSES).map(([id, label]) =>
+  return `<p class="nav-title">${tr('nav.progress')}</p>` + Object.entries(STATUSES).map(([id, label]) =>
     `<button type="button" class="nav-item small ${r.view === 'status' && r.id === id ? 'active' : ''}" data-nav="status" data-id="${id}"><span class="dot status-${id}"></span><span class="label">${label}</span><span class="count">${counts[id] || ''}</span></button>`).join('');
 }
 
@@ -61,7 +63,7 @@ function homeExtras(where) {
     const playing = all.filter((g) => statusOf(g) === 'playing').sort(byRecent);
     if (playing.length) {
       html += `<section class="stack">
-        <div class="section-head"><h2 class="section">Termine ce que tu as commencé</h2><button type="button" class="link-btn" data-nav="status" data-id="playing">Tout voir</button></div>
+        <div class="section-head"><h2 class="section">${tr('home.finishStarted')}</h2><button type="button" class="link-btn" data-nav="status" data-id="playing">${tr('home.seeAll2')}</button></div>
         <div class="resume">${playing.slice(0, 6).map(resumeCard).join('')}</div></section>`;
     }
     return html;
@@ -71,14 +73,14 @@ function homeExtras(where) {
     const news = load('newsHome', null, () => api.newsHome());
     if (Array.isArray(news) && news.length) {
       html += `<section class="stack">
-        <div class="section-head"><h2 class="section">Quoi de neuf dans tes jeux</h2></div>
+        <div class="section-head"><h2 class="section">${tr('home.whatsNew')}</h2></div>
         <div class="news-grid">${news.map((n) => newsCard(n, true)).join('')}</div></section>`;
     }
     const wish = load('wishlist', null, () => api.wishlist());
     const promos = wish && wish.list ? wish.list.filter((w) => w.discount > 0) : [];
     if (promos.length) {
       html += `<section class="stack">
-        <div class="section-head"><h2 class="section">En promo dans ta liste de souhaits</h2><button type="button" class="link-btn" data-nav="wishlist">Tout voir</button></div>
+        <div class="section-head"><h2 class="section">${tr('home.wishDeals')}</h2><button type="button" class="link-btn" data-nav="wishlist">${tr('home.seeAll2')}</button></div>
         <div class="tiles">${promos.slice(0, 3).map(wishTile).join('')}</div></section>`;
     }
     return html;
@@ -89,9 +91,9 @@ function homeExtras(where) {
 function resumeCard(g) {
   return `<div class="resume-card" data-part="resume-card" data-open="${g.key}" role="button" tabindex="0">
     <div class="thumb" style="background:${fallbackBg(g)}"><img src="${esc(g.art.cover)}" alt="" loading="lazy"></div>
-    <div class="info"><span class="t">${esc(g.name)}</span><span class="s">${g.lastPlayed ? esc(fmtRel(g.lastPlayed)) : 'Pas encore lancé'}</span>
-    <span class="s">${g.playtime ? esc(fmtPlaytime(g.playtime)) + ' au total' : esc(storeOf(g))}</span></div>
-    ${g.installed || g.managed ? `<button type="button" class="play" data-act="play" data-id="${g.key}" aria-label="Jouer à ${esc(g.name)}">${ICONS.play}</button>` : `<button type="button" class="play" data-act="install" data-id="${g.key}" aria-label="Installer ${esc(g.name)}">${ICONS.download}</button>`}
+    <div class="info"><span class="t">${esc(g.name)}</span><span class="s">${g.lastPlayed ? esc(fmtRel(g.lastPlayed)) : tr('home.notYetPlayed')}</span>
+    <span class="s">${g.playtime ? esc(fmtPlaytime(g.playtime)) + tr('home.inTotal') : esc(storeOf(g))}</span></div>
+    ${g.installed || g.managed ? `<button type="button" class="play" data-act="play" data-id="${g.key}" aria-label="${tr('home.playName', { name: esc(g.name) })}">${ICONS.play}</button>` : `<button type="button" class="play" data-act="install" data-id="${g.key}" aria-label="${tr('home.installName', { name: esc(g.name) })}">${ICONS.download}</button>`}
   </div>`;
 }
 
@@ -102,7 +104,7 @@ function activityHtml() {
   const sessions = load('sessions', null, () => api.sessions());
   if (sessions === 'loading') return loading();
   if (!Array.isArray(sessions) || !sessions.length) {
-    return `<section class="panel activity-empty"><h2>Activité</h2><p class="section-sub">Tes sessions s’enregistrent à partir de maintenant, sur toutes les plateformes. Reviens après une partie pour voir ta semaine</p></section>`;
+    return `<section class="panel activity-empty"><h2>${tr('activity.title')}</h2><p class="section-sub">${tr('activity.empty')}</p></section>`;
   }
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
   const today = d0.getTime() / 1000;
@@ -124,31 +126,31 @@ function activityHtml() {
   const topMax = top.length ? top[0][1] : 1;
   return `<section class="activity">
     <div class="activity-stats">
-      <div><span class="k">7 derniers jours</span><span class="v">${fmtDur(week)}</span><span class="s">${prev ? `${diffH >= 0 ? '+' : '−'}${fmtDur(Math.abs(diffH) * 3600)} vs la semaine d’avant` : 'Première semaine suivie'}</span></div>
-      <div><span class="k">Série en cours</span><span class="v">${streak} jour${streak > 1 ? 's' : ''}</span><span class="s">Jours d’affilée avec au moins une session</span></div>
-      <div><span class="k">Sessions sur 30 jours</span><span class="v">${sessions.filter((x) => x.end >= today - 29 * DAY).length}</span><span class="s">Toutes plateformes</span></div>
+      <div><span class="k">${tr('activity.last7')}</span><span class="v">${fmtDur(week)}</span><span class="s">${prev ? tr('activity.vsLastWeek', { sign: diffH >= 0 ? '+' : '−', time: fmtDur(Math.abs(diffH) * 3600) }) : tr('activity.firstWeek')}</span></div>
+      <div><span class="k">${tr('activity.streak')}</span><span class="v">${tr('common.nDays', { n: streak })}</span><span class="s">${tr('activity.streakSub')}</span></div>
+      <div><span class="k">${tr('activity.last30')}</span><span class="v">${sessions.filter((x) => x.end >= today - 29 * DAY).length}</span><span class="s">${tr('activity.allPlatforms')}</span></div>
     </div>
     <div class="activity-body">
-      <div class="chart" role="img" aria-label="Temps de jeu par semaine sur 12 semaines">
-        <div class="chart-head"><span class="k">Par semaine</span><span class="m">${fmtDur(perWeek.reduce((x, y) => x + y, 0))} sur 12 semaines</span></div>
-        <div class="bars30 weeks">${perWeek.map((s, i) => `<span class="${i === 11 ? 'today' : ''}" style="height:${s ? Math.max(3, (s / maxW) * 100) : 0}%" title="Semaine du ${fmtDate(weekStart(i))} · ${s ? fmtDur(s) : 'aucune session'}"><i>${s ? fmtDur(s) : ''}</i></span>`).join('')}</div>
-        <div class="axis"><span>${fmtDate(weekStart(0))}</span><span>${fmtDate(weekStart(6))}</span><span>Cette semaine</span></div>
+      <div class="chart" role="img" aria-label="${tr('activity.weeklyAria')}">
+        <div class="chart-head"><span class="k">${tr('activity.perWeek')}</span><span class="m">${tr('activity.over12', { time: fmtDur(perWeek.reduce((x, y) => x + y, 0)) })}</span></div>
+        <div class="bars30 weeks">${perWeek.map((s, i) => `<span class="${i === 11 ? 'today' : ''}" style="height:${s ? Math.max(3, (s / maxW) * 100) : 0}%" title="${tr('activity.weekOf', { date: fmtDate(weekStart(i)), value: s ? fmtDur(s) : tr('activity.noSession') })}"><i>${s ? fmtDur(s) : ''}</i></span>`).join('')}</div>
+        <div class="axis"><span>${fmtDate(weekStart(0))}</span><span>${fmtDate(weekStart(6))}</span><span>${tr('activity.thisWeek')}</span></div>
       </div>
-      <div class="ranked"><h3>Ce mois-ci</h3>${top.map(([k, s]) => { const g = byId(k); return `<button type="button" class="ranked-row" data-open="${esc(k)}"><span class="t">${esc(g ? g.name : k)}</span><span class="m">${fmtDur(s)}</span><span class="bar"><span style="width:${(s / topMax) * 100}%"></span></span></button>`; }).join('')}</div>
+      <div class="ranked"><h3>${tr('activity.thisMonth')}</h3>${top.map(([k, s]) => { const g = byId(k); return `<button type="button" class="ranked-row" data-open="${esc(k)}"><span class="t">${esc(g ? g.name : k)}</span><span class="m">${fmtDur(s)}</span><span class="bar"><span style="width:${(s / topMax) * 100}%"></span></span></button>`; }).join('')}</div>
     </div>
   </section>`;
 }
 
 // ---------- Captures ----------
 function shotsGrid(shots, limit) {
-  return `<div class="shots">${shots.slice(0, limit || 999).map((s) => `<button type="button" class="shot" data-shot="${esc(s.file)}" title="${fmtDate(s.time)}"><img src="${esc(s.thumb)}" alt="Capture du ${fmtDate(s.time)}" loading="lazy"></button>`).join('')}</div>`;
+  return `<div class="shots">${shots.slice(0, limit || 999).map((s) => `<button type="button" class="shot" data-shot="${esc(s.file)}" title="${fmtDate(s.time)}"><img src="${esc(s.thumb)}" alt="${tr('shots.of', { date: fmtDate(s.time) })}" loading="lazy"></button>`).join('')}</div>`;
 }
 VIEWS.screenshots = () => {
   const all = load('shotsAll', null, () => api.screenshotsAll());
-  const head = `<div class="toolbar"><div class="stack-6"><h1>Captures</h1><span class="sub">Tes captures Steam (F12 en jeu)</span></div></div>`;
+  const head = `<div class="toolbar"><div class="stack-6"><h1>${tr('nav.screenshots')}</h1><span class="sub">${tr('shots.sub')}</span></div></div>`;
   if (all === 'loading') return head + loading();
-  if (!all.length) return head + emptyBox('Pas encore de captures', 'Appuie sur F12 pendant une partie Steam, elles apparaîtront ici');
-  return head + all.map((a) => `<section class="stack"><div class="section-head"><h2 class="section">${esc(a.name)}</h2><button type="button" class="link-btn" data-open="${esc(a.key)}">${a.shots.length} capture${a.shots.length > 1 ? 's' : ''}</button></div>${shotsGrid(a.shots, 8)}</section>`).join('');
+  if (!all.length) return head + emptyBox(tr('shots.none'), tr('shots.noneHint'));
+  return head + all.map((a) => `<section class="stack"><div class="section-head"><h2 class="section">${esc(a.name)}</h2><button type="button" class="link-btn" data-open="${esc(a.key)}">${tr('shots.count', { n: a.shots.length })}</button></div>${shotsGrid(a.shots, 8)}</section>`).join('');
 };
 
 // ---------- Stockage ----------
@@ -159,37 +161,37 @@ VIEWS.storage = () => {
   const free = old.reduce((s, g) => s + g.sizeOnDisk, 0);
   const row = (g) => `<div class="row-item store-row" data-open="${g.key}" tabindex="0">
     <img src="${esc(g.art.header)}" alt="" loading="lazy"><span class="t"><span>${esc(g.name)}</span></span>
-    <span class="m">${fmtSize(g.sizeOnDisk)}</span><span class="m">${g.lastPlayed ? fmtRel(g.lastPlayed) : 'Jamais lancé'}</span><span class="m">${esc(storeOf(g))}</span>
-    <span>${['steam', 'epic', 'gog'].includes(g.store) ? `<button type="button" class="btn btn-ghost" data-act="uninstall" data-id="${g.key}">Désinstaller</button>` : ''}</span></div>`;
+    <span class="m">${fmtSize(g.sizeOnDisk)}</span><span class="m">${g.lastPlayed ? fmtRel(g.lastPlayed) : tr('common.neverPlayed')}</span><span class="m">${esc(storeOf(g))}</span>
+    <span>${['steam', 'epic', 'gog'].includes(g.store) ? `<button type="button" class="btn btn-ghost" data-act="uninstall" data-id="${g.key}">${tr('common.uninstall')}</button>` : ''}</span></div>`;
   const share = (n, total) => (total ? Math.min(100, (n / total) * 100) : 0); // disque débranché : taille inconnue
-  return `<div class="toolbar"><div class="stack-6"><h1>Stockage</h1><span class="sub">${inst.length} jeux installés · ${fmtSize(inst.reduce((s, g) => s + g.sizeOnDisk, 0))}</span></div></div>
+  return `<div class="toolbar"><div class="stack-6"><h1>${tr('nav.storage')}</h1><span class="sub">${tr('storage.sub', { n: inst.length, size: fmtSize(inst.reduce((s, g) => s + g.sizeOnDisk, 0)) })}</span></div></div>
     ${Array.isArray(disks) ? `<div class="disks">${disks.map((d) => {
       const other = Math.max(0, d.total - d.free - d.used);
-      return `<div class="disk"><div class="disk-head"><span class="t">Disque ${esc(d.root.replace('\\', ''))}</span><span class="m">${d.total ? `${fmtSize(d.free)} libres sur ${fmtSize(d.total)}` : 'Disque débranché'}</span></div>
+      return `<div class="disk"><div class="disk-head"><span class="t">${tr('storage.disk', { root: esc(d.root.replace('\\', '')) })}</span><span class="m">${d.total ? tr('storage.free', { free: fmtSize(d.free), total: fmtSize(d.total) }) : tr('storage.unplugged')}</span></div>
         <div class="disk-bar"><span class="games" style="width:${share(d.used, d.total)}%"></span><span class="other" style="width:${share(other, d.total)}%"></span></div>
-        <div class="legend"><span><i class="games"></i>Jeux · ${fmtSize(d.used)}</span><span><i class="other"></i>Autres fichiers · ${fmtSize(other)}</span></div></div>`;
+        <div class="legend"><span><i class="games"></i>${tr('storage.games', { size: fmtSize(d.used) })}</span><span><i class="other"></i>${tr('storage.other', { size: fmtSize(other) })}</span></div></div>`;
     }).join('')}</div>` : loading()}
-    ${old.length ? `<section class="stack"><div class="stack-6"><h2 class="section">À libérer</h2><p class="section-sub">${old.length} jeu${old.length > 1 ? 'x' : ''} pas lancé${old.length > 1 ? 's' : ''} depuis 6 mois · ${fmtSize(free)} récupérables</p></div><div class="list">${old.map(row).join('')}</div></section>` : ''}
-    <section class="stack"><h2 class="section">Tous les jeux installés</h2><div class="list">${[...inst].sort((a, b) => b.sizeOnDisk - a.sizeOnDisk).map(row).join('')}</div></section>`;
+    ${old.length ? `<section class="stack"><div class="stack-6"><h2 class="section">${tr('storage.toFree')}</h2><p class="section-sub">${tr('storage.old', { n: old.length, size: fmtSize(free) })}</p></div><div class="list">${old.map(row).join('')}</div></section>` : ''}
+    <section class="stack"><h2 class="section">${tr('storage.all')}</h2><div class="list">${[...inst].sort((a, b) => b.sizeOnDisk - a.sizeOnDisk).map(row).join('')}</div></section>`;
 };
 
 // ---------- Amis ----------
 VIEWS.friends = () => {
-  const head = `<div class="toolbar"><div class="stack-6"><h1>Amis</h1><span class="sub">Qui joue à quoi en ce moment</span></div><button type="button" class="btn btn-ghost" data-act="open-friends">Ouvrir la liste Steam</button></div>`;
-  if (!state.lib.hasApiKey) return head + needKey('La liste d’amis');
+  const head = `<div class="toolbar"><div class="stack-6"><h1>${tr('friends.title')}</h1><span class="sub">${tr('friends.sub')}</span></div><button type="button" class="btn btn-ghost" data-act="open-friends">${tr('friends.openSteam')}</button></div>`;
+  if (!state.lib.hasApiKey) return head + needKey(tr('friends.list'));
   const f = load('friends', null, () => api.friends());
   if (f === 'loading') return head + loading();
-  if (f.error) return head + emptyBox('Amis indisponibles', f.error === 'nokey' ? 'Ajoute ta clé Steam Web API' : f.error);
+  if (f.error) return head + emptyBox(tr('friends.unavailable'), f.error === 'nokey' ? tr('friends.addKey') : f.error);
   const rank = (p) => (p.gameId ? 0 : p.state > 0 ? 1 : 2);
   const list = [...f.list].sort((a, b) => rank(a) - rank(b) || b.lastOff - a.lastOff);
-  const stateText = (p) => p.game ? `Joue à ${p.game}` : ['Hors ligne', 'En ligne', 'Occupé', 'Absent', 'Absent', 'Échange', 'Veut jouer'][p.state] || 'En ligne';
+  const stateText = (p) => p.game ? tr('friends.plays', { game: p.game }) : [tr('friends.offline'), tr('friends.online'), tr('friends.busy'), tr('friends.away'), tr('friends.away'), tr('friends.trade'), tr('friends.wantsPlay')][p.state] || tr('friends.online');
   return head + `<div class="list friends">${list.map((p) => {
     const owned = p.gameId && byId(p.gameId);
     return `<div class="friend ${rank(p) === 2 ? 'off' : ''}">
       <img class="av" src="${esc(p.avatar)}" alt="">
-      <div class="info"><span class="t">${esc(p.name)}</span><span class="s">${p.gameId ? '<span class="lamp live"></span>' : ''}${esc(stateText(p))}${!p.state && p.lastOff ? ` · ${esc(fmtRel(p.lastOff).toLowerCase())}` : ''}</span></div>
-      ${owned ? `<span class="m">Tu l’as aussi</span><button type="button" class="btn btn-ghost" data-act="${owned.installed ? 'play' : 'install'}" data-id="${owned.key}">${owned.installed ? 'Jouer' : 'Installer'}</button>` : ''}
-      <button type="button" class="btn btn-ghost" data-url="${esc(p.url)}">Profil</button>
+      <div class="info"><span class="t">${esc(p.name)}</span><span class="s">${p.gameId ? '<span class="lamp live"></span>' : ''}${esc(stateText(p))}${!p.state && p.lastOff ? ` · ${esc(midSentence(fmtRel(p.lastOff)))}` : ''}</span></div>
+      ${owned ? `<span class="m">${tr('friends.youToo')}</span><button type="button" class="btn btn-ghost" data-act="${owned.installed ? 'play' : 'install'}" data-id="${owned.key}">${owned.installed ? tr('common.play') : tr('common.install')}</button>` : ''}
+      <button type="button" class="btn btn-ghost" data-url="${esc(p.url)}">${tr('friends.profile')}</button>
     </div>`;
   }).join('')}</div>`;
 };
@@ -199,17 +201,17 @@ function wishTile(w) {
   return `<button type="button" class="tile wish" data-steam="steam://store/${w.appid}">
     ${w.header ? `<img src="${esc(w.header)}" alt="" loading="lazy">` : ''}<div class="shade"></div>
     <div class="row"><div class="stack-6" style="gap:2px;min-width:0"><span class="t">${esc(w.name)}</span>
-      <span class="s">${w.comingSoon ? 'Pas encore sorti' : w.discount ? `<s>${esc(w.original)}</s> ${esc(w.price)}` : esc(w.price)}</span></div>
-      ${w.discount ? `<span class="discount">−${w.discount} %</span>` : ''}</div>
+      <span class="s">${w.comingSoon ? tr('wish.unreleased') : w.discount ? `<s>${esc(w.original)}</s> ${esc(w.price)}` : esc(w.price)}</span></div>
+      ${w.discount ? `<span class="discount">−${fmtPct(w.discount)}</span>` : ''}</div>
   </button>`;
 }
 VIEWS.wishlist = () => {
   const w = load('wishlist', null, () => api.wishlist());
   const promos = w && w.list ? w.list.filter((x) => x.discount > 0).length : 0;
-  const head = `<div class="toolbar"><div class="stack-6"><h1>Liste de souhaits</h1><span class="sub">${w && w.list ? `${w.list.length} jeux${promos ? ` · ${promos} en promo` : ''}` : 'Synchronisée depuis Steam'}</span></div><button type="button" class="btn btn-ghost" data-act="store-home">Ouvrir le magasin Steam</button></div>`;
+  const head = `<div class="toolbar"><div class="stack-6"><h1>${tr('wish.title')}</h1><span class="sub">${w && w.list ? `${tr('wish.count', { n: w.list.length })}${promos ? ` ${tr('wish.onSale', { n: promos })}` : ''}` : tr('wish.synced')}</span></div><button type="button" class="btn btn-ghost" data-act="store-home">${tr('wish.openSteam')}</button></div>`;
   if (w === 'loading') return head + loading();
-  if (w.error) return head + emptyBox('Liste de souhaits indisponible', w.error);
-  if (!w.list.length) return head + emptyBox('Ta liste de souhaits est vide', 'Ajoute des jeux depuis le magasin Steam, les promos s’afficheront ici');
+  if (w.error) return head + emptyBox(tr('wish.unavailable'), w.error);
+  if (!w.list.length) return head + emptyBox(tr('wish.empty'), tr('wish.emptyHint'));
   return head + `<div class="tiles">${w.list.map(wishTile).join('')}</div>`;
 };
 
@@ -217,83 +219,83 @@ VIEWS.wishlist = () => {
 // Page vide : les derniers jeux lancés, qu'on classe d'un clic droit
 const statusSuggest = () => {
   const recent = games().filter((g) => g.lastPlayed && !statusOf(g)).sort(byRecent).slice(0, 6);
-  return recent.length ? `<section class="stack" style="gap:16px;margin-top:8px"><div class="stack-6"><h2 class="section">Tes derniers jeux</h2><p class="section-sub">Pas encore classés</p></div><div class="grid">${recent.map((g) => coverCard(g)).join('')}</div></section>` : '';
+  return recent.length ? `<section class="stack" style="gap:16px;margin-top:8px"><div class="stack-6"><h2 class="section">${tr('progress.recent')}</h2><p class="section-sub">${tr('progress.unsorted')}</p></div><div class="grid">${recent.map((g) => coverCard(g)).join('')}</div></section>` : '';
 };
 VIEWS.status = () => {
   const id = state.route.id;
   const list = games().filter((g) => statusOf(g) === id).sort(byRecent);
-  return `<div class="toolbar"><div class="stack-6"><h1>${STATUSES[id] || 'Progression'}</h1><span class="sub">${list.length} jeu${list.length > 1 ? 'x' : ''}</span></div></div>` +
-    (list.length ? `<div class="grid">${list.map((g) => coverCard(g)).join('')}</div>` : emptyBox('Rien ici pour l’instant', 'Aucun jeu n’a encore ce statut') + statusSuggest());
+  return `<div class="toolbar"><div class="stack-6"><h1>${STATUSES[id] || tr('nav.progress')}</h1><span class="sub">${tr('common.nGames', { n: list.length })}</span></div></div>` +
+    (list.length ? `<div class="grid">${list.map((g) => coverCard(g)).join('')}</div>` : emptyBox(tr('list.empty'), tr('progress.none')) + statusSuggest());
 };
 
 // ---------- Fiche jeu : onglets ----------
-const GAME_TABS = [['overview', 'Aperçu'], ['achievements', 'Succès'], ['news', 'Actualités'], ['shots', 'Captures'], ['sessions', 'Sessions']];
+const GAME_TABS = [['overview', tr('tabs.overview')], ['achievements', tr('tabs.achievements')], ['news', tr('tabs.news')], ['shots', tr('nav.screenshots')], ['sessions', tr('tabs.sessions')]];
 function gameTabs(g) {
   const tab = state.route.tab || 'overview';
   const tabs = GAME_TABS.filter(([id]) => g.store === 'steam' || g.steamAppId || !['achievements', 'news', 'shots'].includes(id) || (id === 'news' && g.steamAppId));
-  return `<nav class="tabs" aria-label="Sections du jeu">${tabs.map(([id, l]) => `<button type="button" class="${tab === id ? 'on' : ''}" data-tab="${id}">${l}</button>`).join('')}</nav>`;
+  return `<nav class="tabs" aria-label="${tr('tabs.aria')}">${tabs.map(([id, l]) => `<button type="button" class="${tab === id ? 'on' : ''}" data-tab="${id}">${l}</button>`).join('')}</nav>`;
 }
 function gameTabContent(g) {
   const tab = state.route.tab;
   if (tab === 'achievements') {
     const a = load('ach', g.key, () => api.achievements(g.key));
     if (a === 'loading') return loading();
-    if (a.error === 'nolocal') return emptyBox('Succès pas encore connus', 'Steam les enregistre sur ton PC dès que tu lances le jeu une fois. Tu peux aussi ajouter ta clé Steam Web API dans les réglages', `<button type="button" class="btn btn-ghost" data-act="settings">Ouvrir les réglages</button>`);
-    if (a.error) return emptyBox('Succès indisponibles', a.error === 'nosteam' ? 'Les succès ne sont disponibles que pour les jeux Steam' : a.error);
-    if (!a.total) return emptyBox('Pas de succès', 'Ce jeu ne propose pas de succès Steam');
+    if (a.error === 'nolocal') return emptyBox(tr('ach.unknown'), tr('ach.unknownHint'), `<button type="button" class="btn btn-ghost" data-act="settings">${tr('needKey.openSettings')}</button>`);
+    if (a.error) return emptyBox(tr('ach.unavailable'), a.error === 'nosteam' ? tr('ach.steamOnly') : a.error);
+    if (!a.total) return emptyBox(tr('ach.none'), tr('ach.noneHint'));
     const left = a.list.filter((x) => !x.achieved).sort((x, y) => (y.global ?? 0) - (x.global ?? 0));
     const got = a.list.filter((x) => x.achieved).sort((x, y) => y.unlocked - x.unlocked);
-    const item = (x) => `<div class="ach ${x.achieved ? '' : 'locked'}">${x.icon ? `<img src="${esc(x.icon)}" alt="" loading="lazy">` : '<span class="ach-ph"></span>'}<div class="info"><span class="t">${esc(x.name)}</span><span class="s">${esc(x.hidden && !x.achieved && !x.description ? 'Succès caché' : x.description)}</span></div><span class="m">${x.achieved ? esc(fmtDate(x.unlocked)) : x.global != null ? `${String(Math.round(x.global * 10) / 10).replace('.', ',')} % des joueurs` : ''}</span></div>`;
-    return `<section class="panel"><div class="section-head"><h2>Progression</h2><span class="m">${a.done} / ${a.total}</span></div><div class="meter big"><div style="width:${(a.done / a.total) * 100}%"></div></div></section>
-      ${left.length ? `<section class="stack"><h2 class="section">Les plus faciles qu’il te reste</h2><div class="ach-list">${left.slice(0, 6).map(item).join('')}</div></section>` : ''}
-      ${got.length ? `<section class="stack"><h2 class="section">Débloqués</h2><div class="ach-list">${got.map(item).join('')}</div></section>` : ''}
-      ${left.length > 6 ? `<section class="stack"><h2 class="section">Encore à débloquer</h2><div class="ach-list">${left.slice(6).map(item).join('')}</div></section>` : ''}`;
+    const item = (x) => `<div class="ach ${x.achieved ? '' : 'locked'}">${x.icon ? `<img src="${esc(x.icon)}" alt="" loading="lazy">` : '<span class="ach-ph"></span>'}<div class="info"><span class="t">${esc(x.name)}</span><span class="s">${esc(x.hidden && !x.achieved && !x.description ? tr('ach.hidden') : x.description)}</span></div><span class="m">${x.achieved ? esc(fmtDate(x.unlocked)) : x.global != null ? tr('ach.players', { pct: fmtRare(x.global) }) : ''}</span></div>`;
+    return `<section class="panel"><div class="section-head"><h2>${tr('nav.progress')}</h2><span class="m">${a.done} / ${a.total}</span></div><div class="meter big"><div style="width:${(a.done / a.total) * 100}%"></div></div></section>
+      ${left.length ? `<section class="stack"><h2 class="section">${tr('ach.easiest')}</h2><div class="ach-list">${left.slice(0, 6).map(item).join('')}</div></section>` : ''}
+      ${got.length ? `<section class="stack"><h2 class="section">${tr('ach.unlocked')}</h2><div class="ach-list">${got.map(item).join('')}</div></section>` : ''}
+      ${left.length > 6 ? `<section class="stack"><h2 class="section">${tr('ach.locked')}</h2><div class="ach-list">${left.slice(6).map(item).join('')}</div></section>` : ''}`;
   }
   if (tab === 'news') {
     const n = load('news', g.key, () => api.news(g.key));
     if (n === 'loading') return loading();
-    if (n.error || !n.list.length) return emptyBox('Pas d’actualités', n.error && n.error !== 'nosteam' ? n.error : 'Aucune actu publiée récemment pour ce jeu');
+    if (n.error || !n.list.length) return emptyBox(tr('news.none'), n.error && n.error !== 'nosteam' ? n.error : tr('news.noneHint'));
     return `<div class="news-list">${n.list.map((x) => newsCard(x)).join('')}</div>`;
   }
   if (tab === 'shots') {
     const s = load('shots', g.key, () => api.screenshots(g.key));
     if (s === 'loading') return loading();
-    return s.length ? shotsGrid(s) : emptyBox('Pas de captures', 'Appuie sur F12 pendant une partie Steam pour en prendre');
+    return s.length ? shotsGrid(s) : emptyBox(tr('shots.noneGame'), tr('shots.noneGameHint'));
   }
   if (tab === 'sessions') {
     const all = load('sessions', null, () => api.sessions());
     if (all === 'loading') return loading();
     const list = (Array.isArray(all) ? all : []).filter((x) => x.key === g.key).sort((a, b) => b.start - a.start);
-    if (!list.length) return emptyBox('Pas encore de session enregistrée', 'Le launcher note chaque partie à partir de maintenant, avec sa durée');
+    if (!list.length) return emptyBox(tr('sessions.none'), tr('sessions.noneHint'));
     const total = list.reduce((s, x) => s + x.end - x.start, 0);
-    return `<section class="panel"><div class="section-head"><h2>${list.length} session${list.length > 1 ? 's' : ''} suivie${list.length > 1 ? 's' : ''}</h2><span class="m">${fmtDur(total)} au total</span></div>
-      ${list.slice(0, 50).map((x, i) => `${i ? '<div class="sep"></div>' : ''}<div class="kv"><span>${new Date(x.start * 1000).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span>${fmtDur(x.end - x.start)}</span></div>`).join('')}</section>`;
+    return `<section class="panel"><div class="section-head"><h2>${tr('sessions.count', { n: list.length })}</h2><span class="m">${tr('sessions.total', { time: fmtDur(total) })}</span></div>
+      ${list.slice(0, 50).map((x, i) => `${i ? '<div class="sep"></div>' : ''}<div class="kv"><span>${fmtDayTime(x.start * 1000)}</span><span>${fmtDur(x.end - x.start)}</span></div>`).join('')}</section>`;
   }
   return '';
 }
 // Icônes des statuts (même trait que le reste de l'interface) et une phrase qui dit ce que veut dire chacun
 const SI = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const STATUS_UI = {
-  todo: { icon: SI('<path d="M18 21l-6-4-6 4V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/>'), hint: 'Je veux y jouer' },
-  playing: { icon: SI('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>'), hint: 'Partie en cours' },
-  done: { icon: SI('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'), hint: 'Fini, ou presque' },
-  dropped: { icon: SI('<circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/>'), hint: 'Mis de côté' },
+  todo: { icon: SI('<path d="M18 21l-6-4-6 4V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/>'), hint: tr('progress.todoHint') },
+  playing: { icon: SI('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>'), hint: tr('progress.playingHint') },
+  done: { icon: SI('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'), hint: tr('progress.doneHint') },
+  dropped: { icon: SI('<circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/>'), hint: tr('progress.droppedHint') },
 };
 const NOTE_ICON = SI('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>');
 function progressPanel(g) {
   const cur = statusOf(g);
   const note = (state.local.notes || {})[g.key] || '';
   return `<section class="panel progress-panel">
-    <div class="section-head"><h2>Progression</h2>${cur ? `<button type="button" class="link-btn" data-status="${cur}" data-id="${g.key}" title="Retirer le statut">Retirer</button>` : ''}</div>
-    <div class="status-picker" role="radiogroup" aria-label="Statut du jeu">${Object.entries(STATUSES).map(([id, l]) => {
+    <div class="section-head"><h2>${tr('nav.progress')}</h2>${cur ? `<button type="button" class="link-btn" data-status="${cur}" data-id="${g.key}" title="${tr('progress.clear')}">${tr('progress.remove')}</button>` : ''}</div>
+    <div class="status-picker" role="radiogroup" aria-label="${tr('progress.aria')}">${Object.entries(STATUSES).map(([id, l]) => {
       const ui = STATUS_UI[id] || { icon: '', hint: '' };
       return `<button type="button" role="radio" aria-checked="${cur === id}" class="status-opt status-${id} ${cur === id ? 'on' : ''}" data-status="${id}" data-id="${g.key}" title="${esc(ui.hint)}">
         <span class="ic">${ui.icon}</span><span class="tx"><span class="l">${esc(l)}</span><span class="h">${esc(ui.hint)}</span></span>
       </button>`;
     }).join('')}</div>
     <label class="note-field">
-      <span class="note-head"><span class="note-title">${NOTE_ICON}Note perso</span><span class="note-state" aria-live="polite">${note ? 'Enregistrée' : ''}</span></span>
-      <textarea class="note-input" data-note="${g.key}" rows="3" placeholder="Où tu en es, ce qu’il te reste à faire">${esc(note)}</textarea>
+      <span class="note-head"><span class="note-title">${NOTE_ICON}${tr('progress.note')}</span><span class="note-state" aria-live="polite">${note ? tr('progress.noteSaved') : ''}</span></span>
+      <textarea class="note-input" data-note="${g.key}" rows="3" placeholder="${tr('progress.notePlaceholder')}">${esc(note)}</textarea>
     </label>
   </section>`;
 }
@@ -312,13 +314,13 @@ async function openAddGame() {
   const dlg = $('#settings');
   const data = { exe: '', cover: '' };
   dlg.innerHTML = `<form class="m-body" id="add-form">
-    <h2>Ajouter un jeu</h2>
-    <p>Un exécutable, un émulateur ou un jeu téléchargé ailleurs. Le launcher le lance, mesure ton temps de jeu et cherche sa jaquette</p>
-    <div class="field">Programme<div class="pick"><span class="path" id="exe-path">Aucun fichier choisi</span><button type="button" class="btn btn-ghost" id="pick-exe">Choisir…</button></div></div>
-    <label class="field">Nom<input name="name" required placeholder="Nom du jeu"></label>
-    <label class="field">Arguments (optionnel)<input name="args" placeholder="-fullscreen"></label>
-    <div class="field">Jaquette (optionnelle)<div class="pick"><span class="path" id="cover-path">Trouvée automatiquement si possible</span><button type="button" class="btn btn-ghost" id="pick-cover">Choisir…</button></div></div>
-    <div class="m-actions"><button type="button" class="btn btn-ghost" data-close>Annuler</button><button type="submit" class="btn btn-light">Ajouter</button></div>
+    <h2>${tr('add.title')}</h2>
+    <p>${tr('add.intro')}</p>
+    <div class="field">${tr('add.program')}<div class="pick"><span class="path" id="exe-path">${tr('add.noFile')}</span><button type="button" class="btn btn-ghost" id="pick-exe">${tr('common.choose')}</button></div></div>
+    <label class="field">${tr('add.name')}<input name="name" required placeholder="${tr('add.namePlaceholder')}"></label>
+    <label class="field">${tr('add.args')}<input name="args" placeholder="-fullscreen"></label>
+    <div class="field">${tr('add.cover')}<div class="pick"><span class="path" id="cover-path">${tr('add.coverAuto')}</span><button type="button" class="btn btn-ghost" id="pick-cover">${tr('common.choose')}</button></div></div>
+    <div class="m-actions"><button type="button" class="btn btn-ghost" data-close>${tr('common.cancel')}</button><button type="submit" class="btn btn-light">${tr('add.add')}</button></div>
   </form>`;
   dlg.showModal();
   $('[data-close]', dlg).onclick = () => dlg.close();
@@ -333,14 +335,14 @@ async function openAddGame() {
   $('#pick-cover').onclick = async () => { const p = await api.pickImage(); if (p) { data.cover = p; $('#cover-path').textContent = p; } };
   $('#add-form').onsubmit = async (e) => {
     e.preventDefault();
-    if (!data.exe) { toast('Choisis d’abord le programme du jeu'); return; }
+    if (!data.exe) { toast(tr('add.needProgram')); return; }
     const f = new FormData(e.target);
     try {
       const key = await api.addCustom({ name: f.get('name'), exe: data.exe, args: f.get('args'), cover: data.cover });
       dlg.close();
       await sync(true);
       go({ view: 'game', id: key });
-      toast('Jeu ajouté');
+      toast(tr('add.added'));
     } catch (err) { toast(String(err.message || err).replace(/^Error invoking remote method[^:]+: (Error: )?/, '')); }
   };
 }
@@ -349,12 +351,13 @@ async function openAddGame() {
 function settingsSystem(prefs) {
   const s = prefs.system || {};
   const p = (state.lib && state.lib.platforms || []).filter((x) => x.count);
-  return `<fieldset class="field set"><legend>Système</legend>
-    <label class="check"><input type="checkbox" name="closeToTray" ${s.closeToTray ? 'checked' : ''}> Garder le launcher dans la barre des tâches quand je ferme la fenêtre</label>
-    <label class="check"><input type="checkbox" name="shortcut" ${s.shortcut ? 'checked' : ''}> Ouvrir avec <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>L</kbd> depuis n’importe où</label>
-    <label class="check ${prefs.canAutostart ? '' : 'disabled'}"><input type="checkbox" name="autostart" ${s.autostart ? 'checked' : ''} ${prefs.canAutostart ? '' : 'disabled'}> Démarrer avec Windows, réduit${prefs.canAutostart ? '' : ' (version .exe uniquement)'}</label>
+  return `<fieldset class="field set" data-set="system"><legend>${tr('set.system')}</legend>
+    <label class="field-row">${tr('set.language')}<select name="language" class="select">${[['auto', tr('set.languageAuto')], ...Object.entries(LANGS)].map(([v, l]) => `<option value="${v}" ${((prefs.settings || {}).language || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="check"><input type="checkbox" name="closeToTray" ${s.closeToTray ? 'checked' : ''}> ${tr('set.closeToTray')}</label>
+    <label class="check"><input type="checkbox" name="shortcut" ${s.shortcut ? 'checked' : ''}> ${tr('set.openWith')} <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>L</kbd> ${tr('set.anywhere')}</label>
+    <label class="check ${prefs.canAutostart ? '' : 'disabled'}"><input type="checkbox" name="autostart" ${s.autostart ? 'checked' : ''} ${prefs.canAutostart ? '' : 'disabled'}> ${tr('set.autostart')}${prefs.canAutostart ? '' : tr('set.exeOnly')}</label>
   </fieldset>
-  ${p.length ? `<div class="note">Plateformes détectées : ${p.map((x) => `${STORE_NAME[x.id]} ${x.count}`).join(' · ')}</div>` : ''}`;
+  ${p.length ? `<div class="note">${tr('set.platforms', { list: p.map((x) => `${STORE_NAME[x.id]} ${x.count}`).join(' · ') })}</div>` : ''}`;
 }
 
 // ---------- Mode canapé (manette) ----------
@@ -390,7 +393,7 @@ function setCouch(on) {
   state.couch = on;
   document.body.classList.toggle('couch', on);
   api.fullscreen(on);
-  toast(on ? 'Mode canapé · A valider · B retour · Start pour quitter' : 'Mode canapé désactivé');
+  toast(on ? tr('toast.couchOn') : tr('toast.couchOff'));
   setTimeout(() => moveFocus('down'), 100);
 }
 const pad = { prev: [], repeat: 0, last: 0, armed: [], running: false };
@@ -432,7 +435,7 @@ function startPad() {
   requestAnimationFrame(pollPad);
 }
 if ([...(navigator.getGamepads ? navigator.getGamepads() : [])].some(Boolean)) startPad();
-window.addEventListener('gamepadconnected', () => { startPad(); toast('Manette détectée · Start pour le mode canapé'); });
+window.addEventListener('gamepadconnected', () => { startPad(); toast(tr('toast.padFound')); });
 document.addEventListener('keydown', (e) => {
   if (!state.couch || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   const dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
@@ -456,7 +459,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.dataset.shot) { api.openScreenshot(t.dataset.shot); return; }
   const url = t.dataset.url || t.dataset.steam;
-  if (url) api.openUrl(url).then((ok) => { if (ok === false) toast('Ce lien ne peut pas être ouvert'); });
+  if (url) api.openUrl(url).then((ok) => { if (ok === false) toast(tr('toast.badLink')); });
 }, true);
 
 let noteTimer;
@@ -471,7 +474,7 @@ document.addEventListener('input', (e) => {
   // Petit retour visible : « … » pendant la frappe, « Enregistrée » une fois écrite sur le disque
   const st = e.target.closest('.note-field') && e.target.closest('.note-field').querySelector('.note-state');
   if (st) st.textContent = '…';
-  noteTimer = setTimeout(() => { saveLocal(); if (st) st.textContent = v ? 'Enregistrée' : ''; }, 400);
+  noteTimer = setTimeout(() => { saveLocal(); if (st) st.textContent = v ? tr('progress.noteSaved') : ''; }, 400);
 });
 
 

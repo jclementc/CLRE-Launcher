@@ -59,5 +59,13 @@
   "options": [
     { "id": "screens", "type": "toggle", "label": "Coque et deux écrans", "default": true },
     { "id": "carts", "type": "toggle", "label": "Jeux en cartouches", "default": true }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Dual screen",
+      "description": "The 2004 handheld console with two screens: colored shell, two hinged screens, grid, games as cartridges.",
+      "options": { "screens": "Shell and two screens", "carts": "Games as cartridges" },
+      "schemes": { "Blanc polaire": "Polar white", "Noir onyx": "Onyx black", "Bleu glacier": "Glacier blue", "Rose corail": "Coral pink", "Rouge vif": "Bright red", "Vert menthe": "Mint green" }
+    }
+  }
 }

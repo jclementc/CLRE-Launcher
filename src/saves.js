@@ -1,5 +1,6 @@
 // Sauvegarde des sauvegardes de jeux, à partir de la base communautaire Ludusavi
 // (https://github.com/mtkennerly/ludusavi-manifest) qui dit où chaque jeu range ses fichiers.
+const { tr } = require('./i18n');
 const fs = require('fs');
 const path = require('path');
 const { writeAtomic } = require('./fsutil');
@@ -37,7 +38,7 @@ class Saves {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       writeAtomic(this.manifestFile, Buffer.from(await r.arrayBuffer()));
     } catch (e) {
-      if (age === Infinity) throw new Error(`Impossible de télécharger la base des sauvegardes (${e.message})`);
+      if (age === Infinity) throw new Error(tr('savesErr.db', { error: e.message }));
     }
   }
 
@@ -161,8 +162,8 @@ class Saves {
 
   async copyNow(g, games, steamAccountId, reason) {
     const res = await this.find(g, games, steamAccountId);
-    if (!res.known) throw new Error('Ce jeu n’est pas dans la base des sauvegardes');
-    if (!res.paths.length) throw new Error('Aucune sauvegarde trouvée sur ce PC pour ce jeu');
+    if (!res.known) throw new Error(tr('savesErr.notInDb'));
+    if (!res.paths.length) throw new Error(tr('savesErr.none'));
     const stamp = new Date().toISOString().slice(0, 19).replace('T', '_').replace(/:/g, '-');
     const dir = this.gameDir(g);
     const dest = path.join(dir, stamp);

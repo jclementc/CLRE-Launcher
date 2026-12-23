@@ -1,5 +1,7 @@
 // Magasin Steam dans le style du launcher : données publiques du magasin (aucun compte requis).
 // L'achat se fait dans l'appli Steam ; ici on ne fait qu'afficher.
+const { tr, steamLang, onChange } = require('./i18n');
+
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
 const CC = 'FR';
 const cache = new Map();
@@ -23,7 +25,7 @@ function mapItem(it) {
     appid: it.appid, name: it.name || '',
     cover: ASSET(fmt, a.library_capsule_2x || a.library_capsule), capsule: ASSET(fmt, a.main_capsule), header: ASSET(fmt, a.header),
     hero: ASSET(fmt, a.library_hero_2x || a.library_hero), logo: ASSET(fmt, a.library_logo_2x || a.library_logo),
-    price: free ? 'Gratuit' : p.formatted_final_price || '', original: p.formatted_original_price || '',
+    price: free ? tr('shop.freePrice') : p.formatted_final_price || '', original: p.formatted_original_price || '',
     discount: p.discount_pct || 0, discountEnd: Number(p.active_discounts && p.active_discounts[0] && p.active_discounts[0].discount_end_date) || 0,
     packageid: p.packageid || 0, bundleid: p.bundleid || 0, free,
     reviewPct: r.percent_positive || 0, reviewLabel: r.review_score_label || '', reviewCount: r.review_count || 0,
@@ -34,6 +36,7 @@ function mapItem(it) {
 }
 // Détails de plusieurs jeux (par lots de 50), mis en cache 30 min
 const itemCache = new Map();
+onChange(() => { cache.clear(); itemCache.clear(); }); // textes du magasin redemandés dans la nouvelle langue
 async function items(appids) {
   const ids = [...new Set(appids.map(Number).filter(Boolean))];
   const now = Date.now();
@@ -41,7 +44,7 @@ async function items(appids) {
   for (let i = 0; i < todo.length; i += 50) {
     const input = {
       ids: todo.slice(i, i + 50).map((appid) => ({ appid })),
-      context: { language: 'french', country_code: CC },
+      context: { language: steamLang(), country_code: CC },
       data_request: { include_assets: true, include_basic_info: true, include_release: true, include_reviews: true, include_tag_count: 10 },
     };
     try {
@@ -55,8 +58,8 @@ async function items(appids) {
 
 async function featured() {
   return cached('featured', 20 * 60, async () => {
-    const r = await fetch(`https://store.steampowered.com/api/featuredcategories?cc=${CC}&l=french`);
-    if (!r.ok) throw new Error(`Magasin Steam indisponible (HTTP ${r.status})`);
+    const r = await fetch(`https://store.steampowered.com/api/featuredcategories?cc=${CC}&l=${steamLang()}`);
+    if (!r.ok) throw new Error(tr('err.steamStore', { status: r.status }));
     const f = await r.json();
     const ids = (k) => ((f[k] || {}).items || []).map((x) => x.id);
     const all = await items(['specials', 'top_sellers', 'new_releases', 'coming_soon'].flatMap(ids));
@@ -69,7 +72,7 @@ async function featured() {
 // Recherche du magasin : texte, tags, promos, gratuits, tri. Renvoie { total, items }
 const SORTS = { relevance: '', reviews: 'Reviews_DESC', release: 'Released_DESC', price: 'Price_ASC', name: 'Name_ASC' };
 async function search({ term = '', tags = [], specials = false, free = false, sort = 'relevance', start = 0, count = 40 } = {}) {
-  const q = new URLSearchParams({ query: '', start: String(start), count: String(count), infinite: '1', json: '1', cc: CC, l: 'french', category1: '998' });
+  const q = new URLSearchParams({ query: '', start: String(start), count: String(count), infinite: '1', json: '1', cc: CC, l: steamLang(), category1: '998' });
   if (term) q.set('term', term);
   if (tags.length) q.set('tags', tags.join(','));
   if (specials) q.set('specials', '1');
@@ -77,7 +80,7 @@ async function search({ term = '', tags = [], specials = false, free = false, so
   if (SORTS[sort]) q.set('sort_by', SORTS[sort]);
   return cached('s:' + q.toString(), 15 * 60, async () => {
     const r = await fetch(`https://store.steampowered.com/search/results/?${q}`, { headers: { 'User-Agent': UA } });
-    if (!r.ok) throw new Error(`Recherche indisponible (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(tr('err.search', { status: r.status }));
     const j = await r.json();
     const ids = [...new Set([...String(j.results_html || '').matchAll(/data-ds-appid="(\d+)"/g)].map((m) => Number(m[1])))];
     const list = await items(ids);

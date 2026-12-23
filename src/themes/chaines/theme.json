@@ -35,5 +35,13 @@
   "options": [
     { "id": "landscape", "type": "toggle", "label": "Jeux en tuiles larges", "default": true },
     { "id": "bottom-bar", "type": "toggle", "label": "Menu dans la barre du bas", "default": true }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Channels",
+      "description": "The white menu of 2006 family consoles: striped background, games as rounded tiles, rounded bottom bar, blue glow.",
+      "options": { "landscape": "Games as wide tiles", "bottom-bar": "Menu in the bottom bar" },
+      "schemes": { "Bleu": "Blue", "Vert": "Green", "Orange": "Orange", "Rose": "Pink" }
+    }
+  }
 }

@@ -35,5 +35,13 @@
   "options": [
     { "id": "photos", "type": "toggle", "label": "Jaquettes en photos (cadre blanc, légère rotation)", "default": true },
     { "id": "stitches", "type": "toggle", "label": "Coutures sur le cuir", "default": true }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Workshop",
+      "description": "Skeuomorphism: linen canvas, stitched leather sidebar, brushed metal, rounded glossy buttons, covers laid out like photos.",
+      "options": { "photos": "Covers as photos (white frame, slight tilt)", "stitches": "Stitching on the leather" },
+      "schemes": { "Cuir brun": "Brown leather", "Cuir noir": "Black leather", "Feutre vert": "Green felt", "Denim": "Denim" }
+    }
+  }
 }

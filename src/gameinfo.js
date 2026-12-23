@@ -1,11 +1,12 @@
 // Succès Steam lus en local (sans clé API), durée pour finir (HowLongToBeat) et notes.
+const { tr, getLang, steamLang, onChange } = require('./i18n');
 const fs = require('fs');
 const path = require('path');
 const { readJsonSafe, writeJsonAtomic } = require('./fsutil');
 const { parseBinKV } = require('./binkv');
 
 const ICON = (appid, f) => (f ? `https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/${appid}/${f}` : '');
-const loc = (o) => (o && typeof o === 'object' ? o.french || o.english || Object.values(o).find((v) => typeof v === 'string' && v) || '' : o || '');
+const loc = (o) => (o && typeof o === 'object' ? o[steamLang()] || o.english || Object.values(o).find((v) => typeof v === 'string' && v) || '' : o || '');
 
 // ---------- Succès : appcache/stats ----------
 const schemaCache = new Map(); // appid -> { mtime, bits }
@@ -73,7 +74,7 @@ const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 async function hltbToken(force) {
   if (token && !force) return token;
   const r = await fetch(`${HL}/api/search/site/init?t=${Date.now()}`, { headers: { 'User-Agent': UA, Referer: HL + '/' } });
-  if (!r.ok) throw new Error(`HowLongToBeat indisponible (HTTP ${r.status})`);
+  if (!r.ok) throw new Error(tr('err.hltb', { status: r.status }));
   token = (await r.json()).token;
   return token;
 }
@@ -86,7 +87,7 @@ async function hltbSearch(name, retry = true) {
   };
   const r = await fetch(`${HL}/api/search/site`, { method: 'POST', headers: { 'User-Agent': UA, Referer: HL + '/', Origin: HL, 'Content-Type': 'application/json', 'x-auth-token': t }, body: JSON.stringify(body) });
   if (r.status === 403 && retry) { await hltbToken(true); return hltbSearch(name, false); }
-  if (!r.ok) throw new Error(`HowLongToBeat indisponible (HTTP ${r.status})`);
+  if (!r.ok) throw new Error(tr('err.hltb', { status: r.status }));
   return (await r.json()).data || [];
 }
 function pick(name, list) {
@@ -117,14 +118,15 @@ class HowLong {
 
 // ---------- Jeux offerts sur l'Epic Games Store (API publique du magasin) ----------
 let freeCache = { t: 0, v: null };
+onChange(() => { freeCache = { t: 0, v: null }; });
 async function epicFree() {
   if (freeCache.v && Date.now() - freeCache.t < 3 * 3600 * 1000) return freeCache.v;
   const hosts = ['store-site-backend-static-ipv4.ak.epicgames.com', 'store-site-backend-static.epicgames.com'];
   let j = null;
   for (const h of hosts) {
-    try { const r = await fetch(`https://${h}/freeGamesPromotions?locale=fr&country=FR&allowCountries=FR`); if (r.ok) { j = await r.json(); break; } } catch { /* hôte suivant */ }
+    try { const r = await fetch(`https://${h}/freeGamesPromotions?locale=${getLang() === 'fr' ? 'fr' : 'en-US'}&country=FR&allowCountries=FR`); if (r.ok) { j = await r.json(); break; } } catch { /* hôte suivant */ }
   }
-  if (!j) throw new Error('Epic Games Store injoignable');
+  if (!j) throw new Error(tr('err.epicStore'));
   const now = Date.now();
   const els = (((j.data || {}).Catalog || {}).searchStore || {}).elements || [];
   const free = (offers) => ((offers || [])[0] || {}).promotionalOffers || [];
@@ -140,7 +142,7 @@ async function epicFree() {
       id: x.id, name: x.title, now: !!cur, start: Date.parse((cur || next).startDate) / 1000, end: Date.parse((cur || next).endDate) / 1000,
       cover: img('OfferImageTall') || img('Thumbnail'), wide: img('OfferImageWide'),
       price: x.price && x.price.totalPrice ? x.price.totalPrice.fmtPrice.originalPrice : '',
-      url: slug ? `https://store.epicgames.com/fr/p/${slug}` : 'https://store.epicgames.com/fr/free-games',
+      url: slug ? `https://store.epicgames.com/${getLang() === 'fr' ? 'fr' : 'en-US'}/p/${slug}` : `https://store.epicgames.com/${getLang() === 'fr' ? 'fr' : 'en-US'}/free-games`,
     });
   }
   freeCache = { t: Date.now(), v: out };

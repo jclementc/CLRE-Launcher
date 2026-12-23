@@ -31,5 +31,13 @@
   "options": [
     { "id": "sparkles", "type": "toggle", "label": "Étoiles scintillantes", "default": true },
     { "id": "ink-covers", "type": "toggle", "label": "Jaquettes en noir et blanc (couleur au survol)", "default": false }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Sketch",
+      "description": "Line illustration: cream paper, thick black outlines, black pill buttons, icon circles and small twinkling stars.",
+      "options": { "sparkles": "Twinkling stars", "ink-covers": "Black and white covers (color on hover)" },
+      "schemes": { "Papier": "Paper", "Nuit": "Night", "Menthe": "Mint", "Pêche": "Peach" }
+    }
+  }
 }

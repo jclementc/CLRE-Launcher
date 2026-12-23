@@ -15,6 +15,10 @@
   <link rel="stylesheet" href="features6.css">
   <link rel="stylesheet" href="ux2.css">
   <link rel="stylesheet" href="downloads.css">
+  <!-- Textes dans la langue choisie : avant tout le reste -->
+  <script src="../i18n/fr.js"></script>
+  <script src="../i18n/en.js"></script>
+  <script src="../i18n/index.js"></script>
   <script src="theme.js"></script>
 </head>
 <body>
@@ -25,38 +29,38 @@
       <svg class="brand-mark" width="24" height="24" viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#e9a23b"/><rect x="74" y="58" width="108" height="144" rx="16" fill="#111113" opacity="0.4" transform="rotate(-14 128 130)"/><rect x="74" y="58" width="108" height="144" rx="16" fill="#111113" transform="rotate(3 128 130)"/><path d="M114 108 L150 130 L114 152 Z" fill="#f5f5f7" stroke="#f5f5f7" stroke-width="12" stroke-linejoin="round" transform="rotate(3 128 130)"/></svg>
       <span class="wordmark"><b>CLRE</b>-Launcher</span>
     </div>
-    <nav aria-label="Bibliothèque" class="nav" data-part="nav-main" id="nav-main"></nav>
-    <nav aria-label="Collections" class="nav" data-part="nav-collections" id="nav-collections"></nav>
-    <button type="button" class="nav-item add-game" data-act="add-game" title="Ajouter un jeu">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="label">Ajouter un jeu</span>
+    <nav aria-label="Bibliothèque" data-i18n-aria-label="html.library" class="nav" data-part="nav-main" id="nav-main"></nav>
+    <nav aria-label="Collections" data-i18n-aria-label="html.collections" class="nav" data-part="nav-collections" id="nav-collections"></nav>
+    <button type="button" class="nav-item add-game" data-act="add-game" title="Ajouter un jeu" data-i18n-title="html.addGame">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="label" data-i18n="html.addGame">Ajouter un jeu</span>
     </button>
     <div class="week-card" data-part="week-card" id="week-card"></div>
   </aside>
 
   <main class="content" data-part="content" id="content">
     <header class="topbar" data-part="topbar">
-      <nav aria-label="Principal" class="segmented" data-part="main-tabs">
-        <button type="button" data-nav="shop">Magasin</button>
-        <button type="button" data-nav="home" class="active">Bibliothèque</button>
-        <button type="button" data-nav="friends">Amis</button>
+      <nav aria-label="Principal" data-i18n-aria-label="html.main" class="segmented" data-part="main-tabs">
+        <button type="button" data-nav="shop" data-i18n="html.shop">Magasin</button>
+        <button type="button" data-nav="home" class="active" data-i18n="html.library">Bibliothèque</button>
+        <button type="button" data-nav="friends" data-i18n="html.friends">Amis</button>
       </nav>
       <div class="topbar-right">
         <label class="search" data-part="search">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <span class="sr-only">Rechercher</span>
-          <input type="search" id="search" placeholder="Rechercher" autocomplete="off">
+          <span class="sr-only" data-i18n="html.search">Rechercher</span>
+          <input type="search" id="search" placeholder="Rechercher" data-i18n-placeholder="html.search" autocomplete="off">
           <kbd>Ctrl</kbd><kbd>K</kbd>
         </label>
-        <button type="button" class="icon-btn" data-act="add-game" aria-label="Ajouter un jeu" title="Ajouter un jeu (un jeu hors des plateformes)">
+        <button type="button" class="icon-btn" data-act="add-game" aria-label="Ajouter un jeu" data-i18n-aria-label="html.addGame" title="Ajouter un jeu (un jeu hors des plateformes)" data-i18n-title="html.addGameHint">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
-        <button type="button" class="icon-btn" data-act="couch" aria-label="Mode canapé à la manette" title="Mode canapé à la manette (Start)">
+        <button type="button" class="icon-btn" data-act="couch" aria-label="Mode canapé à la manette" data-i18n-aria-label="html.couch" title="Mode canapé à la manette (Start)" data-i18n-title="html.couchHint">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6l-.7 6.5a2.6 2.6 0 0 0 4.7 1.8L8.5 15h7l1.8 1.9a2.6 2.6 0 0 0 4.7-1.8l-.7-6.5a4 4 0 0 0-4-3.6Z"/></svg>
         </button>
-        <button type="button" class="icon-btn" id="sync-btn" aria-label="Resynchroniser avec Steam" title="Resynchroniser avec Steam">
+        <button type="button" class="icon-btn" id="sync-btn" aria-label="Resynchroniser avec Steam" data-i18n-aria-label="html.sync" title="Resynchroniser avec Steam" data-i18n-title="html.sync">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg>
         </button>
-        <button type="button" class="avatar" id="profile-btn" aria-label="Compte et réglages" title="Compte et réglages">··</button>
+        <button type="button" class="avatar" id="profile-btn" aria-label="Compte et réglages" data-i18n-aria-label="html.account" title="Compte et réglages" data-i18n-title="html.account">··</button>
       </div>
     </header>
     <div id="view" data-part="view"></div>

@@ -74,5 +74,13 @@
       "label": "Grille de petits trous sur la barre latérale",
       "default": true
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Pure",
+      "description": "Functional 1960s design in soft relief: molded matte surfaces, recessed round buttons, grid of small holes, a single orange accent.",
+      "options": { "grille": "Grid of small holes on the sidebar" },
+      "schemes": { "Blanc cassé": "Off-white", "Gris clair": "Light gray", "Anthracite": "Anthracite", "Vert sauge": "Sage green" }
+    }
+  }
 }

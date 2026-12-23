@@ -1,4 +1,5 @@
 // Intégrations système : statut Discord, raccourcis Bureau, mise à jour du launcher.
+const { tr } = require('./i18n');
 const fs = require('fs');
 const path = require('path');
 const net = require('net');
@@ -77,9 +78,9 @@ function createShortcut(app, shell, g) {
   const icon = g.clientIcon || (g.exe && fs.existsSync(g.exe) ? g.exe : target);
   const ok = shell.writeShortcutLink(file, 'create', {
     target, args: `${prefix}--play=${g.key}`, icon, iconIndex: 0,
-    description: `Lancer ${g.name} avec CLRE-Launcher`, cwd: path.dirname(target),
+    description: tr('sysErr.shortcutDesc', { name: g.name }), cwd: path.dirname(target),
   });
-  if (!ok) throw new Error('Windows a refusé la création du raccourci');
+  if (!ok) throw new Error(tr('sysErr.shortcut'));
   return file;
 }
 
@@ -91,10 +92,10 @@ const newer = (a, b) => {
 };
 
 async function checkUpdate(repo, current) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '')) return { error: 'Indique le dépôt GitHub au format propriétaire/nom' };
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '')) return { error: tr('sysErr.repo') };
   const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CLRE-Launcher' } });
-  if (r.status === 404) return { error: 'Aucune version publiée sur ce dépôt' };
-  if (!r.ok) return { error: `GitHub indisponible (HTTP ${r.status})` };
+  if (r.status === 404) return { error: tr('sysErr.noRelease') };
+  if (!r.ok) return { error: tr('sysErr.github', { status: r.status }) };
   const rel = await r.json();
   const assets = rel.assets || [];
   const exe = assets.find((a) => /\.exe$/i.test(a.name));
@@ -111,7 +112,7 @@ async function checkUpdate(repo, current) {
       sha256 = /\b([a-f0-9]{64})\b/i.exec(line)?.[1];
     }
   }
-  if (!sha256) return { ...out, available: false, error: `La version ${rel.tag_name} n'a pas d'empreinte SHA-256 : mise à jour refusée par sécurité` };
+  if (!sha256) return { ...out, available: false, error: tr('sysErr.noHash', { version: rel.tag_name }) };
   out.asset = { repo, url: exe.browser_download_url, size: exe.size, sha256: sha256.toLowerCase() };
   return out;
 }
@@ -119,13 +120,13 @@ async function checkUpdate(repo, current) {
 // `asset` vient de checkUpdate (côté main), jamais du renderer.
 async function downloadUpdate(asset, exePath) {
   const prefix = `https://github.com/${asset.repo}/releases/download/`;
-  if (!String(asset.url).toLowerCase().startsWith(prefix.toLowerCase())) throw new Error('Adresse de téléchargement inattendue');
+  if (!String(asset.url).toLowerCase().startsWith(prefix.toLowerCase())) throw new Error(tr('sysErr.badUrl'));
   const r = await fetch(asset.url, { headers: { 'User-Agent': 'CLRE-Launcher' } });
-  if (!r.ok) throw new Error(`Téléchargement impossible (HTTP ${r.status})`);
+  if (!r.ok) throw new Error(tr('sysErr.download', { status: r.status }));
   const buf = Buffer.from(await r.arrayBuffer());
-  if (asset.size && buf.length !== asset.size) throw new Error('Téléchargement incomplet, réessaie');
+  if (asset.size && buf.length !== asset.size) throw new Error(tr('sysErr.partial'));
   const got = crypto.createHash('sha256').update(buf).digest('hex');
-  if (got !== asset.sha256) throw new Error('Le fichier téléchargé ne correspond pas à l\'empreinte publiée : mise à jour annulée');
+  if (got !== asset.sha256) throw new Error(tr('sysErr.hash'));
   const tmp = exePath.replace(/\.exe$/i, '.update.exe');
   fs.writeFileSync(tmp, buf);
   return tmp;

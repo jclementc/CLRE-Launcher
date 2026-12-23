@@ -75,5 +75,13 @@
       "label": "Volet de navigation compact",
       "default": false
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Desktop 11",
+      "description": "Like a native Windows 11 app in dark mode: Mica material that lets the wallpaper through, navigation pane, layered cards, WinUI controls.",
+      "options": { "compact": "Compact navigation pane" },
+      "schemes": { "Sombre": "Dark", "Lavande": "Lavender", "Émeraude": "Emerald", "Corail": "Coral", "Ambre": "Amber", "Rose": "Pink" }
+    }
+  }
 }

@@ -16,30 +16,42 @@ const VIEWS = {}; // vues ajoutées par features.js
 
 // ---------- Utilitaires ----------
 const $ = (s, el = document) => el.querySelector(s);
+// Textes écrits en dur dans index.html : data-i18n (contenu) et data-i18n-title, -aria-label, -placeholder (attributs)
+for (const el of document.querySelectorAll('[data-i18n], [data-i18n-title], [data-i18n-aria-label], [data-i18n-placeholder]')) {
+  if (el.dataset.i18n) el.textContent = tr(el.dataset.i18n);
+  for (const a of ['title', 'aria-label', 'placeholder']) { const k = el.getAttribute(`data-i18n-${a}`); if (k) el.setAttribute(a, tr(k)); }
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
 
+const fmtPct = (n) => tr('size.pct', { n });
+const fmtDay = (t, opts) => new Date(t).toLocaleDateString(getLocale(), opts); // date en millisecondes
+const fmtDayTime = (t) => new Date(t).toLocaleString(getLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+// Nom du jour de la semaine (0 = dimanche)
+const weekday = (i, style = 'long') => fmtDay(new Date(2023, 0, 1 + i), { weekday: style });
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// Texte repris au milieu d'une phrase. En anglais, les mois et les jours gardent leur majuscule.
+const midSentence = (s) => (getLang() === 'en' ? s.replace(/^(Today|Yesterday|Never|Tonight|Tomorrow)\b/, (w) => w.toLowerCase()) : s.toLowerCase());
 function fmtPlaytime(min) {
-  if (!min) return 'Jamais lancé';
-  if (min < 60) return `${min} min`;
-  const m = Math.round(min); const h = Math.floor(m / 60), r = m % 60; return h >= 100 || !r ? `${Math.round(m / 60)}h` : `${h}h${String(r).padStart(2, '0')}`;
+  if (!min) return tr('common.neverPlayed');
+  return fmtMin(min);
 }
 function fmtRel(ts) {
-  if (!ts) return 'Jamais';
+  if (!ts) return tr('common.never');
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
   const days = Math.floor((d0.getTime() / 1000 - ts) / DAY) + 1;
-  if (ts >= d0.getTime() / 1000) return "Aujourd’hui";
-  if (days <= 1) return 'Hier';
-  if (days < 7) return `Il y a ${days} jours`;
-  if (days < 31) return `Il y a ${Math.round(days / 7)} sem.`;
-  if (days < 365) return `Il y a ${Math.round(days / 30)} mois`;
-  return new Date(ts * 1000).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
+  if (ts >= d0.getTime() / 1000) return tr('time.today');
+  if (days <= 1) return tr('time.yesterday');
+  if (days < 7) return tr('time.daysAgo', { n: days });
+  if (days < 31) return tr('time.weeksAgo', { n: Math.round(days / 7) });
+  if (days < 365) return tr('time.monthsAgo', { n: Math.round(days / 30) });
+  return fmtDay(ts * 1000, { month: 'short', year: 'numeric' });
 }
 function fmtSize(bytes) {
   if (!bytes) return '—';
   const go = bytes / 1e9;
-  return go >= 1 ? `${go.toFixed(1).replace('.', ',')} Go` : `${Math.round(bytes / 1e6)} Mo`;
+  return go >= 1 ? tr('size.gb', { n: fmtNum(go, 1) }) : tr('size.mb', { n: Math.round(bytes / 1e6) });
 }
 const STORE_NAME = { steam: 'Steam', epic: 'Epic Games' };
 const storeOf = (g) => STORE_NAME[g.store] || 'Steam';
@@ -61,23 +73,23 @@ const platIcon = (store, size = 16) => `<svg class="plat-ico" width="${size}" he
 const platBadge = (g) => `<span class="plat-badge" title="${esc(storeOf(g))}">${platIcon(g.store || 'steam', 14)}</span>`;
 const achPct = (g) => (g.ach && g.ach.total ? g.ach.done / g.ach.total : -1);
 const TROPHY = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.5 4M17 6h2.5a2.5 2.5 0 0 1-2.5 4M12 14v3.5M8.5 20h7"/></svg>';
-const achBadge = (g) => (g.ach && g.ach.done ? `<span class="ach-badge ${g.ach.done === g.ach.total ? 'full' : ''}" title="${g.ach.done} succès sur ${g.ach.total}">${TROPHY}${g.ach.done * 100 < g.ach.total ? '< 1' : Math.floor((g.ach.done / g.ach.total) * 100)} %</span>` : '');
+const achBadge = (g) => (g.ach && g.ach.done ? `<span class="ach-badge ${g.ach.done === g.ach.total ? 'full' : ''}" title="${tr('common.achOf', { n: g.ach.done, total: g.ach.total })}">${TROPHY}${g.ach.done * 100 < g.ach.total ? '< 1' : Math.floor((g.ach.done / g.ach.total) * 100)} %</span>` : '');
 const isRunning = (g) => state.running.includes(g.key);
 // Epic n'enregistre pas le temps de jeu : on ne compte que ce que le launcher a mesuré.
-const playtimeLabel = (g) => (g.store === 'epic' && !g.playtime ? 'Pas encore suivi' : fmtPlaytime(g.playtime));
+const playtimeLabel = (g) => (g.store === 'epic' && !g.playtime ? tr('common.notTracked') : fmtPlaytime(g.playtime));
 // Fond de secours quand une image manque : un seul neutre, jamais un dégradé de teintes.
 function fallbackBg() { return 'var(--art-fallback-flat)'; }
 // La veilleuse : ambre quand le jeu est prêt à lancer, avec un anneau quand il tourne.
 const lamp = (g) => (isRunning(g) ? '<span class="lamp live" aria-hidden="true"></span>' : g.installed ? '<span class="lamp" aria-hidden="true"></span>' : '');
 function caption(g) {
-  if (isRunning(g)) return 'En cours';
+  if (isRunning(g)) return tr('common.running');
   if (g.lastPlayed) return `${g.playtime ? fmtPlaytime(g.playtime) + " · " : ""}${fmtRel(g.lastPlayed)}`;
   if (g.managed) return storeOf(g);
-  if (g.store !== "steam") return g.installed ? `${storeOf(g)} · prêt` : storeOf(g);
-  return g.installed ? 'Prêt · jamais lancé' : 'Pas installé';
+  if (g.store !== "steam") return g.installed ? tr('common.storeReady', { store: storeOf(g) }) : storeOf(g);
+  return g.installed ? tr('common.readyNever') : tr('common.notInstalled');
 }
 
-const MOODS = { chill: 'Chill', intense: 'Intense', histoire: 'Histoire', amis: 'Entre amis' };
+const MOODS = { chill: tr('mood.chill'), intense: tr('mood.intense'), histoire: tr('mood.story'), amis: tr('mood.friends') };
 
 const ICONS = {
   play: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>',
@@ -134,18 +146,18 @@ document.addEventListener('error', (e) => {
 
 // ---------- Composants ----------
 function playButton(g, cls = 'btn btn-primary') {
-  if (g.managed && !isRunning(g)) return `<button type="button" class="${cls}" data-act="play" data-id="${g.key}">${ICONS.play}Ouvrir dans ${storeOf(g)}</button>`;
-  if (!g.installed && g.store === 'ubisoft') return `<button type="button" class="${cls.replace('btn-primary', 'btn-light')}" data-act="play" data-id="${g.key}">${ICONS.download}Ouvrir dans Ubisoft Connect</button>`;
-  if (isRunning(g)) return `<button type="button" class="btn btn-running ${cls.includes('btn-big') ? 'btn-big' : ''}" data-act="details" data-id="${g.key}"><span class="lamp live" aria-hidden="true"></span>En cours</button>`;
-  if (!g.installed) return `<button type="button" class="${cls.replace('btn-primary', 'btn-light')}" data-act="install" data-id="${g.key}">${ICONS.download}Installer</button>`;
-  if (g.needsUpdate) return `<button type="button" class="${cls}" data-act="play" data-id="${g.key}">${ICONS.update}Mettre à jour</button>`;
-  return `<button type="button" class="${cls}" data-act="play" data-id="${g.key}">${ICONS.play}Jouer</button>`;
+  if (g.managed && !isRunning(g)) return `<button type="button" class="${cls}" data-act="play" data-id="${g.key}">${ICONS.play}${tr('common.openIn', { store: storeOf(g) })}</button>`;
+  if (!g.installed && g.store === 'ubisoft') return `<button type="button" class="${cls.replace('btn-primary', 'btn-light')}" data-act="play" data-id="${g.key}">${ICONS.download}${tr('common.openUbisoft')}</button>`;
+  if (isRunning(g)) return `<button type="button" class="btn btn-running ${cls.includes('btn-big') ? 'btn-big' : ''}" data-act="details" data-id="${g.key}"><span class="lamp live" aria-hidden="true"></span>${tr('common.running')}</button>`;
+  if (!g.installed) return `<button type="button" class="${cls.replace('btn-primary', 'btn-light')}" data-act="install" data-id="${g.key}">${ICONS.download}${tr('common.install')}</button>`;
+  if (g.needsUpdate) return `<button type="button" class="${cls}" data-act="play" data-id="${g.key}">${ICONS.update}${tr('common.update')}</button>`;
+  return `<button type="button" class="${cls}" data-act="play" data-id="${g.key}">${ICONS.play}${tr('common.play')}</button>`;
 }
 
 function coverCard(g, sub) {
   const quick = g.installed
-    ? `<span class="quick" data-act="play" data-id="${g.key}" role="button" tabindex="-1">${ICONS.play}Jouer</span>`
-    : `<span class="quick install" data-act="install" data-id="${g.key}" role="button" tabindex="-1">${ICONS.download}Installer</span>`;
+    ? `<span class="quick" data-act="play" data-id="${g.key}" role="button" tabindex="-1">${ICONS.play}${tr('common.play')}</span>`
+    : `<span class="quick install" data-act="install" data-id="${g.key}" role="button" tabindex="-1">${ICONS.download}${tr('common.install')}</span>`;
   return `<button type="button" data-part="game-card" class="card ${g.installed || g.managed ? "" : "dim"}" data-open="${g.key}" title="${esc(g.name)}">
     <div class="cover" data-part="cover" style="background:${fallbackBg(g)}">
       <span class="fallback">${esc(g.name)}</span>
@@ -154,8 +166,8 @@ function coverCard(g, sub) {
       <div class="shade"></div>
       ${platBadge(g)}
       ${achBadge(g)}
-      ${typeof dlOf === 'function' && dlOf(g) ? `<div class="cover-dl" title="Téléchargement"><div style="width:${Math.round(dlOf(g).progress * 100)}%"></div></div>` : ''}
-      ${isFav(g) ? `<span class="fav-mark" title="Favori">${ICONS.heartFill.replace(/16/g, '12')}</span>` : ''}
+      ${typeof dlOf === 'function' && dlOf(g) ? `<div class="cover-dl" title="${tr('common.download')}"><div style="width:${Math.round(dlOf(g).progress * 100)}%"></div></div>` : ''}
+      ${isFav(g) ? `<span class="fav-mark" title="${tr('common.favorite')}">${ICONS.heartFill.replace(/16/g, '12')}</span>` : ''}
       ${quick}
     </div>
     <span class="t">${esc(g.name)}</span>
@@ -173,19 +185,19 @@ function renderSidebar() {
   const r = state.route;
   const item = (view, icon, label, count, extra = '') => `<button type="button" class="nav-item ${r.view === view && !extra ? 'active' : ''}" data-nav="${view}" title="${esc(label)}">${icon}<span class="label">${esc(label)}</span>${count != null ? `<span class="count">${count}</span>` : ''}</button>`;
   $('#nav-main').innerHTML =
-    item('home', ICONS.star, 'Pour toi') +
-    item('all', ICONS.grid, 'Tous les jeux', all.length) +
-    item('installed', ICONS.drive, 'Installés', all.filter((g) => g.installed).length) +
-    item('favorites', ICONS.heart, 'Favoris', all.filter(isFav).length) +
-    item('history', ICONS.history, 'Historique') +
+    item('home', ICONS.star, tr('nav.forYou')) +
+    item('all', ICONS.grid, tr('nav.allGames'), all.length) +
+    item('installed', ICONS.drive, tr('nav.installed'), all.filter((g) => g.installed).length) +
+    item('favorites', ICONS.heart, tr('nav.favorites'), all.filter(isFav).length) +
+    item('history', ICONS.history, tr('nav.history')) +
     sidebarExtras(all);
 
   const cols = (state.lib && state.lib.collections) || [];
   const small = (view, id, label, n, ico) => `<button type="button" class="nav-item small ${r.view === view && r.id === id ? 'active' : ''}" data-nav="${view}" data-id="${esc(id)}" title="${esc(label)}">${ico || '<span class="dot"></span>'}<span class="label">${esc(label)}</span><span class="count">${n}</span></button>`;
   const stores = Object.keys(STORE_NAME).map((id) => [id, all.filter((g) => g.store === id).length]).filter(([, n]) => n);
   const parts = [sidebarProgress(all)];
-  if (stores.length > 1) parts.push(`<p class="nav-title">Plateformes</p>${stores.map(([id, n]) => small('store', id, STORE_NAME[id], n, platIcon(id, 16))).join('')}`);
-  if (cols.length) parts.push(`<p class="nav-title">Collections Steam</p>${cols.map((c) => small('collection', c.id, c.name, c.apps.length)).join('')}`);
+  if (stores.length > 1) parts.push(`<p class="nav-title">${tr('nav.platforms')}</p>${stores.map(([id, n]) => small('store', id, STORE_NAME[id], n, platIcon(id, 16))).join('')}`);
+  if (cols.length) parts.push(`<p class="nav-title">${tr('nav.steamCollections')}</p>${cols.map((c) => small('collection', c.id, c.name, c.apps.length)).join('')}`);
   $('#nav-collections').innerHTML = parts.join('<div class="nav-gap"></div>');
 
   // Carte du bas : un chiffre, son libellé, et le dernier jeu lancé
@@ -194,9 +206,9 @@ function renderSidebar() {
   const weekAgo = now() - 7 * DAY;
   const weekGames = all.filter((g) => g.lastPlayed >= weekAgo).length;
   $('#week-card').innerHTML = `
-    <span class="k">${twoWeeks ? 'Temps de jeu sur 2 semaines' : 'Jeux lancés sur 7 jours'}</span>
+    <span class="k">${twoWeeks ? tr('nav.playtime2w') : tr('nav.played7d')}</span>
     <span class="v">${twoWeeks ? fmtPlaytime(twoWeeks) : weekGames}</span>
-    <span class="sub">${last && last.lastPlayed ? `Dernier lancé : ${esc(last.name)}` : 'Aucune session récente'}</span>`;
+    <span class="sub">${last && last.lastPlayed ? tr('nav.lastPlayed', { name: esc(last.name) }) : tr('nav.noRecent')}</span>`;
 }
 
 // ---------- Textes de la bannière « Pour toi » ----------
@@ -204,11 +216,11 @@ function renderSidebar() {
 // (et « ce week-end » en journée le samedi et le dimanche).
 function moment(d = new Date()) {
   const h = d.getHours(), wk = d.getDay() === 0 || d.getDay() === 6;
-  if (h >= 5 && h < 11) return { label: wk ? 'Ce week-end' : 'Ce matin', when: 'ce matin', part: 'matin' };
-  if (h >= 11 && h < 14) return { label: wk ? 'Ce week-end' : 'Ce midi', when: 'ce midi', part: 'midi' };
-  if (h >= 14 && h < 18) return { label: wk ? 'Ce week-end' : 'Cet après-midi', when: 'cet après-midi', part: 'aprem' };
-  if (h >= 18 && h < 23) return { label: 'Ce soir', when: 'ce soir', part: 'soir' };
-  return { label: 'Cette nuit', when: 'cette nuit', part: 'nuit' };
+  if (h >= 5 && h < 11) return { label: wk ? tr('moment.weekend') : tr('moment.morning'), when: tr('moment.morningWhen'), part: 'matin' };
+  if (h >= 11 && h < 14) return { label: wk ? tr('moment.weekend') : tr('moment.noon'), when: tr('moment.noonWhen'), part: 'midi' };
+  if (h >= 14 && h < 18) return { label: wk ? tr('moment.weekend') : tr('moment.afternoon'), when: tr('moment.afternoonWhen'), part: 'aprem' };
+  if (h >= 18 && h < 23) return { label: tr('moment.evening'), when: tr('moment.eveningWhen'), part: 'soir' };
+  return { label: tr('moment.night'), when: tr('moment.nightWhen'), part: 'nuit' };
 }
 // Choix stable : le même jeu garde sa phrase pendant la journée, mais elle change d'un jeu et d'un jour à l'autre.
 function seedPick(list, seed) {
@@ -227,85 +239,80 @@ function spotlightText(g) {
   const playedToday = g.lastPlayed >= today.getTime() / 1000;
   // Durée en toutes lettres, pour qu'elle se lise bien dans une phrase (« 3 semaines », « plus d'un an »)
   const d = Math.max(1, Math.round(daysAgo));
-  const since = d < 7 ? `${d} jour${d > 1 ? 's' : ''}` : d < 11 ? 'une semaine' : d < 31 ? `${Math.round(d / 7)} semaines`
-    : d < 45 ? 'un mois' : d < 365 ? `${Math.round(d / 30)} mois` : d < 730 ? 'plus d’un an' : `${Math.floor(d / 365)} ans`;
+  const since = d < 7 ? tr('spot.dDays', { n: d }) : d < 11 ? tr('spot.dWeek') : d < 31 ? tr('spot.dWeeks', { n: Math.round(d / 7) })
+    : d < 45 ? tr('spot.dMonth') : d < 365 ? tr('spot.dMonths', { n: Math.round(d / 30) }) : d < 730 ? tr('spot.dYearPlus') : tr('spot.dYears', { n: Math.floor(d / 365) });
   const ach = g.ach && g.ach.total ? g.ach : null;
   const achPctV = ach ? Math.floor((ach.done / ach.total) * 100) : 0;
   // Tags Steam classés par votes : les premiers disent le vrai genre du jeu
-  const tags = (g.tags || []).slice(0, 8).map((t) => (typeof tagName === 'function' ? tagName(t) : '').toLowerCase()).filter(Boolean);
+  const tags = (g.tags || []).slice(0, 8).map((t) => (typeof tagKey === 'function' ? tagKey(t) : '').toLowerCase()).filter(Boolean);
 
   // 1. Où tu en es avec ce jeu
   const facts = [];
   if (!g.lastPlayed) {
-    facts.push(...[
-      'Installé, mais jamais lancé.',
-      'Il attend son premier lancement.',
-      'Toujours pas essayé : c’est le moment de le découvrir.',
-      'Tu l’as installé, il n’attend plus que toi.',
-    ]);
-    if (g.reviewPct >= 90) facts.push(`${g.reviewPct} % d’avis positifs sur Steam : il a bonne réputation.`);
-    else if (g.reviewPct >= 75) facts.push(`${g.reviewPct} % d’avis positifs sur Steam.`);
+    facts.push(...tr('spot.neverLaunched'));
+    if (g.reviewPct >= 90) facts.push(tr('spot.goodRep', { n: g.reviewPct }));
+    else if (g.reviewPct >= 75) facts.push(tr('spot.positive', { n: g.reviewPct }));
   } else {
     if (daysAgo < 2) {
-      const w = playedToday ? 'aujourd’hui' : 'hier';
-      facts.push(`Tu y as joué ${w}, l’élan est encore là.`, `Ta dernière partie date d’${w} : reprends où tu en étais.`);
-    } else if (daysAgo < 14) facts.push(`Ta dernière session remonte à ${since}.`, `Pas lancé depuis ${since} : tu t’en souviens encore bien.`);
-    else if (daysAgo < 120) facts.push(`Ça fait ${since} que tu n’y as pas touché.`, `Pas lancé depuis ${since}, il te manque peut-être.`);
-    else facts.push(`Tu ne l’as pas lancé depuis ${since} : une bonne occasion de le redécouvrir.`, 'Un vieil ami de ta bibliothèque, laissé de côté depuis longtemps.');
-    if (hours >= 100) facts.push(`${fmtPlaytime(g.playtime)} au compteur : c’est l’un de tes jeux de cœur.`, `Plus de ${Math.floor(hours)} heures passées dessus, tu connais la maison.`);
-    else if (hours >= 20) facts.push(`${fmtPlaytime(g.playtime)} de jeu au compteur.`, `Déjà ${fmtPlaytime(g.playtime)} passées dessus.`);
-    else if (hours >= 2) facts.push(`${fmtPlaytime(g.playtime)} de jeu : tu n’as fait qu’effleurer le jeu.`, `Seulement ${fmtPlaytime(g.playtime)} de jeu pour l’instant.`);
-    else facts.push('À peine commencé, tout reste à découvrir.');
-    if (g.playtime2wks >= 120) facts.push(`${fmtPlaytime(g.playtime2wks)} sur les deux dernières semaines : tu es dedans en ce moment.`);
-    if (ach && ach.done === ach.total) facts.push(`Tous les succès débloqués (${ach.total}) : un 100 % dans les règles.`);
-    else if (ach && achPctV >= 70) facts.push(`${achPctV} % des succès débloqués : le 100 % n’est plus très loin.`);
-    else if (ach && ach.done > 0) facts.push(`${ach.done} succès sur ${ach.total} débloqués.`);
-    if (status === 'playing') facts.push('Marqué « en cours » : la suite t’attend.');
-    if (status === 'done') facts.push('Déjà terminé, mais on y revient toujours avec plaisir.');
+      const w = playedToday ? tr('spot.today') : tr('time.yesterdayMid');
+      facts.push(tr('spot.playedRecently', { when: w }), tr('spot.lastWas', { when: w }));
+    } else if (daysAgo < 14) facts.push(tr('spot.lastSince', { since }), tr('spot.sinceRemember', { since }));
+    else if (daysAgo < 120) facts.push(tr('spot.sinceUntouched', { since }), tr('spot.sinceMiss', { since }));
+    else facts.push(tr('spot.sinceRediscover', { since }), tr('spot.oldFriend'));
+    if (hours >= 100) facts.push(tr('spot.heart', { time: fmtPlaytime(g.playtime) }), tr('spot.moreHours', { hours: Math.floor(hours) }));
+    else if (hours >= 20) facts.push(tr('spot.played', { time: fmtPlaytime(g.playtime) }), tr('spot.already', { time: fmtPlaytime(g.playtime) }));
+    else if (hours >= 2) facts.push(tr('spot.scratched', { time: fmtPlaytime(g.playtime) }), tr('spot.only', { time: fmtPlaytime(g.playtime) }));
+    else facts.push(tr('spot.barely'));
+    if (g.playtime2wks >= 120) facts.push(tr('spot.lately', { time: fmtPlaytime(g.playtime2wks) }));
+    if (ach && ach.done === ach.total) facts.push(tr('spot.perfect', { total: ach.total }));
+    else if (ach && achPctV >= 70) facts.push(tr('spot.nearPerfect', { n: achPctV }));
+    else if (ach && ach.done > 0) facts.push(tr('spot.achSome', { n: ach.done, total: ach.total }));
+    if (status === 'playing') facts.push(tr('spot.inProgress'));
+    if (status === 'done') facts.push(tr('spot.done'));
   }
-  if (isFav(g)) facts.push('Un de tes favoris, ça ne se refuse pas.');
+  if (isFav(g)) facts.push(tr('spot.fav'));
 
   // 2. Une petite phrase selon le genre
   const GENRE_LINES = [
-    [/roguelike|roguelite/, ['Une dernière run ? Ce n’est jamais la dernière.', 'Cette fois, c’est la bonne run.', 'Un nouveau build à tester, peut-être.']],
-    [/souls/, ['Le boss ne va pas se battre tout seul.', 'Respire, apprends ses attaques, réessaie.']],
-    [/difficile|impitoyable/, ['Respire, concentre-toi, réessaie.', 'Ce passage difficile va finir par céder.', 'Tu progresses à chaque essai, même raté.']],
-    [/horreur/, ['Éteins la lumière, si tu oses.', 'Garde ton sang-froid.', 'Monte le son… ou pas.']],
-    [/grande stratégie|stratégie complexe|4x|guerre/, ['Quelques tours, promis.', 'L’empire ne va pas se construire tout seul.', 'Le monde attend tes ordres.']],
-    [/stratégie|tactique/, ['Prends le temps de bien réfléchir.', 'Quelques coups bien pensés, promis.', 'Un bon plan, et c’est parti.']],
-    [/construction de villes|city builder/, ['Ta ville a sûrement un embouteillage à régler.', 'Un nouveau quartier à dessiner ?']],
-    [/incrémental|idle/, ['Les chiffres ont grimpé pendant ton absence.', 'Va voir combien tu as accumulé.']],
-    [/gestion|construction|automatisation|simulation/, ['Ta base a sûrement besoin d’une petite optimisation.', 'Encore une petite amélioration, et après on arrête.', 'Tout tourne mieux avec un peu d’organisation.']],
-    [/survie|fabrication/, ['Prépare de quoi tenir.', 'Les ressources ne vont pas se ramasser seules.', 'Ton abri mérite une petite amélioration.']],
-    [/rpg|jeu de rôle/, ['Une quête t’attend quelque part.', 'Ton personnage aimerait bien monter de niveau.', 'Il reste des PNJ à qui parler.']],
-    [/monde ouvert|exploration|aventure/, ['Il reste des coins de la carte à explorer.', 'Pars à l’aventure, sans itinéraire.']],
-    [/course|conduite/, ['Ton record ne va pas se battre tout seul.', 'Pied au plancher.', 'Un tour de chauffe ?']],
-    [/sport|football/, ['Un petit match ?', 'L’équipe t’attend sur le terrain.']],
-    [/cartes|deckbuilding|decks/, ['Le deck parfait est à une pioche près.', 'Une partie, juste une.']],
-    [/casse-tête|puzzle|réflexion/, ['Une énigme pour garder l’esprit vif.', 'Le genre de jeu qui fait du bien au cerveau.']],
-    [/coop|multijoueur|en ligne|jcj|mmo/, ['Parfait pour une partie entre amis.', 'Vois si l’équipe est en ligne.']],
-    [/détente|relaxant|réconfortant|mignon|casual/, ['Idéal pour décompresser.', 'Pas de pression, juste un bon moment.']],
-    [/fps|tir|shooter/, ['Échauffe ton viseur.', 'Quelques parties nerveuses ?']],
-    [/plateforme/, ['Quelques sauts bien placés et ça repart.']],
-    [/rythme|musique/, ['Monte le son et garde le rythme.']],
-    [/bac à sable/, ['Laisse parler ta créativité.', 'Aucune règle, que des idées.']],
+    [/roguelike|roguelite/, tr('spot.roguelike')],
+    [/souls/, tr('spot.souls')],
+    [/difficile|impitoyable/, tr('spot.hard')],
+    [/horreur/, tr('spot.horror')],
+    [/grande stratégie|stratégie complexe|4x|guerre/, tr('spot.grand')],
+    [/stratégie|tactique/, tr('spot.strategy')],
+    [/construction de villes|city builder/, tr('spot.city')],
+    [/incrémental|idle/, tr('spot.idle')],
+    [/gestion|construction|automatisation|simulation/, tr('spot.management')],
+    [/survie|fabrication/, tr('spot.survival')],
+    [/rpg|jeu de rôle/, tr('spot.rpg')],
+    [/monde ouvert|exploration|aventure/, tr('spot.openWorld')],
+    [/course|conduite/, tr('spot.racing')],
+    [/sport|football/, tr('spot.sport')],
+    [/cartes|deckbuilding|decks/, tr('spot.cards')],
+    [/casse-tête|puzzle|réflexion/, tr('spot.puzzle')],
+    [/coop|multijoueur|en ligne|jcj|mmo/, tr('spot.multi')],
+    [/détente|relaxant|réconfortant|mignon|casual/, tr('spot.relax')],
+    [/fps|tir|shooter/, tr('spot.fps')],
+    [/plateforme/, tr('spot.platformer')],
+    [/rythme|musique/, tr('spot.rhythm')],
+    [/bac à sable/, tr('spot.sandbox')],
   ];
   let genre = null;
   for (const t of tags) { genre = GENRE_LINES.find(([re]) => re.test(t)); if (genre) break; }
 
   // 3. Une invitation selon le moment de la journée
   const nudges = {
-    matin: ['Une petite partie avant de commencer la journée ?', 'Le café et une partie, ça se tente.', 'Bien réveillé ? Le jeu aussi.'],
-    midi: ['Parfait pour une pause du midi.', 'Une partie rapide pendant la pause ?', 'Le temps d’une pause, c’est jouable.'],
-    aprem: ['L’après-midi est à toi.', 'Une session tranquille cet après-midi ?', 'Le bon moment pour t’y remettre.'],
-    soir: ['C’est peut-être le bon soir.', 'La soirée s’y prête bien.', 'Une partie pour finir la journée ?'],
-    nuit: ['Une dernière avant de dormir ?', 'Les nuits sont faites pour ça, non ?', 'Encore éveillé ? Il l’est aussi.'],
+    matin: tr('spot.morning'),
+    midi: tr('spot.noon'),
+    aprem: tr('spot.afternoon'),
+    soir: tr('spot.evening'),
+    nuit: tr('spot.night'),
   };
   const weekend = [0, 6].includes(new Date().getDay()) && m.part !== 'soir' && m.part !== 'nuit';
-  const nudgeList = weekend ? ['C’est le week-end, prends ton temps.', 'Le week-end, c’est fait pour les longues sessions.'] : nudges[m.part];
+  const nudgeList = weekend ? tr('spot.weekend') : nudges[m.part];
 
   // Mise à jour ou jeu non installé : l'info utile passe avant le reste
-  const ready = g.needsUpdate ? 'Une mise à jour l’attend avant de jouer.' : !g.installed ? 'Il faudra l’installer d’abord.' : '';
+  const ready = g.needsUpdate ? tr('spot.needsUpdate') : !g.installed ? tr('spot.needsInstall') : '';
   const parts = [pick(facts, 'fact')];
   if (ready) parts.push(ready);
   else parts.push(genre && pick([0, 1], 'g') ? pick(genre[1], 'genre') : pick(nudgeList, 'nudge'));
@@ -347,7 +354,7 @@ function viewHome() {
           </div>
           <div class="actions">
             ${playButton(spot)}
-            <button type="button" class="btn btn-glass" data-open="${spot.key}">Voir la fiche</button>
+            <button type="button" class="btn btn-glass" data-open="${spot.key}">${tr('home.viewPage')}</button>
           </div>
         </div>
       </div>
@@ -363,24 +370,24 @@ function viewHome() {
     <section class="stack" style="gap:20px">
       <div class="section-head">
         <div class="stack-6">
-          <h2 class="section big">Tu as envie de quoi ?</h2>
-          <p class="section-sub">Choisis une humeur, on pioche dans tes jeux selon leurs tags Steam</p>
+          <h2 class="section big">${tr('home.moodTitle')}</h2>
+          <p class="section-sub">${tr('home.moodSub')}</p>
         </div>
-        <button type="button" class="btn btn-ghost" data-act="shuffle">${ICONS.shuffle}Surprends-moi</button>
+        <button type="button" class="btn btn-ghost" data-act="shuffle">${ICONS.shuffle}${tr('home.surprise')}</button>
       </div>
       <div class="filters">
-        <div class="seg-chips" role="group" aria-label="Portée">
-          <button type="button" class="${h.scope === 'installed' ? 'on' : ''}" data-scope="installed">Prêts à jouer</button>
-          <button type="button" class="${h.scope === 'all' ? 'on' : ''}" data-scope="all">Toute la biblio</button>
+        <div class="seg-chips" role="group" aria-label="${tr('home.scope')}">
+          <button type="button" class="${h.scope === 'installed' ? 'on' : ''}" data-scope="installed">${tr('home.scopeReady')}</button>
+          <button type="button" class="${h.scope === 'all' ? 'on' : ''}" data-scope="all">${tr('home.scopeAll')}</button>
         </div>
-        <div class="chips" role="group" aria-label="Humeur">
-          ${[['all', 'Tout'], ...Object.entries(MOODS)].map(([id, l]) => `<button type="button" class="chip ${h.mood === id ? 'on' : ''}" data-mood="${id}">${l}</button>`).join('')}
+        <div class="chips" role="group" aria-label="${tr('home.mood')}">
+          ${[['all', tr('common.all')], ...Object.entries(MOODS)].map(([id, l]) => `<button type="button" class="chip ${h.mood === id ? 'on' : ''}" data-mood="${id}">${l}</button>`).join('')}
         </div>
-        <span class="count">${results.length} jeu${results.length > 1 ? 'x' : ''}</span>
+        <span class="count">${tr('common.nGames', { n: results.length })}</span>
       </div>
       ${shown.length
-        ? `<div class="grid">${shown.map((g) => coverCard(g)).join('')}</div>${results.length > shown.length ? `<div><button type="button" class="btn-ghost btn" data-nav="all" data-mood-filter="${h.mood}">Voir les ${results.length} jeux</button></div>` : ''}`
-        : emptyBox('Rien ne colle exactement', 'Élargis à toute la bibliothèque ou change d’humeur',`<button type="button" class="btn btn-ghost" data-act="reset-mood">Tout afficher</button>`)}
+        ? `<div class="grid">${shown.map((g) => coverCard(g)).join('')}</div>${results.length > shown.length ? `<div><button type="button" class="btn-ghost btn" data-nav="all" data-mood-filter="${h.mood}">${tr('home.seeAll', { n: results.length })}</button></div>` : ''}`
+        : emptyBox(tr('home.noMatch'), tr('home.noMatchHint'),`<button type="button" class="btn btn-ghost" data-act="reset-mood">${tr('home.showAll')}</button>`)}
     </section>`;
 
   // Reprendre
@@ -388,17 +395,17 @@ function viewHome() {
   const maxPt = Math.max(1, ...resume.map((g) => g.playtime));
   const resumeHtml = resume.length ? `
     <section class="stack">
-      <div class="section-head"><h2 class="section">Reprendre là où tu t’es arrêté</h2><button type="button" class="link-btn" data-nav="history">Historique</button></div>
+      <div class="section-head"><h2 class="section">${tr('home.resume')}</h2><button type="button" class="link-btn" data-nav="history">${tr('nav.history')}</button></div>
       <div class="resume">${resume.map((g) => `
         <div class="resume-card" data-part="resume-card" data-open="${g.key}" role="button" tabindex="0">
           <div class="thumb" style="background:${fallbackBg(g)}"><img src="${esc(g.art.cover)}" alt="" loading="lazy"></div>
           <div class="info">
             <span class="t">${esc(g.name)}</span>
-            <span class="s">${isRunning(g) ? 'En cours' : esc(fmtRel(g.lastPlayed))}</span>
-            <div class="meter" title="Temps de jeu comparé à tes autres jeux récents"><div style="width:${Math.max(4, (g.playtime / maxPt) * 100)}%"></div></div>
-            <span class="s">${g.playtime ? `${esc(fmtPlaytime(g.playtime))} au total` : 'Temps non enregistré'}</span>
+            <span class="s">${isRunning(g) ? tr('common.running') : esc(fmtRel(g.lastPlayed))}</span>
+            <div class="meter" title="${tr('home.barTitle')}"><div style="width:${Math.max(4, (g.playtime / maxPt) * 100)}%"></div></div>
+            <span class="s">${g.playtime ? tr('home.total', { time: esc(fmtPlaytime(g.playtime)) }) : tr('home.untracked')}</span>
           </div>
-          ${g.installed ? `<button type="button" class="play" data-act="play" data-id="${g.key}" aria-label="Jouer à ${esc(g.name)}">${ICONS.play}</button>` : `<button type="button" class="play" data-act="install" data-id="${g.key}" aria-label="Installer ${esc(g.name)}">${ICONS.download}</button>`}
+          ${g.installed ? `<button type="button" class="play" data-act="play" data-id="${g.key}" aria-label="${tr('home.playName', { name: esc(g.name) })}">${ICONS.play}</button>` : `<button type="button" class="play" data-act="install" data-id="${g.key}" aria-label="${tr('home.installName', { name: esc(g.name) })}">${ICONS.download}</button>`}
         </div>`).join('')}
       </div>
     </section>` : '';
@@ -408,16 +415,16 @@ function viewHome() {
   const backlogHtml = backlog.length ? `
     <section class="stack">
       <div class="stack-6">
-        <h2 class="section">Jamais lancés</h2>
-        <p class="section-sub">${backlog.length} jeu${backlog.length > 1 ? 'x' : ''} qui t’attendent${backlog.filter((g) => g.reviewPct >= 85).length ? `, dont ${backlog.filter((g) => g.reviewPct >= 85).length} très bien notés` : ''}</p>
+        <h2 class="section">${tr('home.never')}</h2>
+        <p class="section-sub">${tr('home.backlog', { n: backlog.length })}${backlog.filter((g) => g.reviewPct >= 85).length ? tr('home.backlogRated', { n: backlog.filter((g) => g.reviewPct >= 85).length }) : ''}</p>
       </div>
       <div class="tiles">${backlog.slice(0, 6).map((g) => `
         <article class="tile" data-part="tile" data-open="${g.key}" style="background:${fallbackBg(g)}">
           <img src="${esc(g.art.header)}" alt="" loading="lazy">
           <div class="shade"></div>
           <div class="row">
-            <div class="stack-6" style="gap:4px;min-width:0"><span class="t">${esc(g.name)}</span><span class="s">${g.installed ? `Installé · ${fmtSize(g.sizeOnDisk)}` : 'Pas installé'}${g.reviewPct ? ` · ${g.reviewPct} % positifs` : ''}</span></div>
-            <button type="button" class="go" data-act="${g.installed ? 'play' : 'install'}" data-id="${g.key}">${g.installed ? 'Essayer' : 'Installer'}</button>
+            <div class="stack-6" style="gap:4px;min-width:0"><span class="t">${esc(g.name)}</span><span class="s">${g.installed ? tr('home.installedSize', { size: fmtSize(g.sizeOnDisk) }) : tr('common.notInstalled')}${g.reviewPct ? ` · ${tr('shop.positive', { n: g.reviewPct })}` : ''}</span></div>
+            <button type="button" class="go" data-act="${g.installed ? 'play' : 'install'}" data-id="${g.key}">${g.installed ? tr('home.try') : tr('common.install')}</button>
           </div>
         </article>`).join('')}
       </div>
@@ -427,35 +434,35 @@ function viewHome() {
 }
 
 const SORTS = {
-  name: ['Nom', (a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' })],
-  recent: ['Dernière session', byRecent],
-  playtime: ['Temps de jeu', (a, b) => b.playtime - a.playtime],
-  size: ['Taille sur le disque', (a, b) => b.sizeOnDisk - a.sizeOnDisk],
-  rating: ['Avis Steam', (a, b) => b.reviewPct - a.reviewPct],
-  ach: ['Succès les plus avancés', (a, b) => achPct(b) - achPct(a) || (b.ach ? b.ach.done : 0) - (a.ach ? a.ach.done : 0)],
+  name: [tr('list.sortName'), (a, b) => a.name.localeCompare(b.name, getLang(), { sensitivity: 'base' })],
+  recent: [tr('list.lastSession'), byRecent],
+  playtime: [tr('list.playtime'), (a, b) => b.playtime - a.playtime],
+  size: [tr('list.sortSize'), (a, b) => b.sizeOnDisk - a.sizeOnDisk],
+  rating: [tr('list.rating'), (a, b) => b.reviewPct - a.reviewPct],
+  ach: [tr('list.sortAch'), (a, b) => achPct(b) - achPct(a) || (b.ach ? b.ach.done : 0) - (a.ach ? a.ach.done : 0)],
 };
 
 function viewList() {
   const r = state.route;
   let list = games();
-  let title = 'Tous les jeux';
+  let title = tr('nav.allGames');
   let sub = '';
   let sort = state.local.sort;
-  if (r.view === 'installed') { list = list.filter((g) => g.installed); title = 'Installés'; sub = `${fmtSize(list.reduce((s, g) => s + g.sizeOnDisk, 0))} sur le disque`; }
-  if (r.view === 'favorites') { list = list.filter(isFav); title = 'Favoris'; sub = 'Synchronisés avec tes favoris Steam'; }
-  if (r.view === 'history') { list = list.filter((g) => g.lastPlayed); title = 'Historique'; sort = 'recent'; }
+  if (r.view === 'installed') { list = list.filter((g) => g.installed); title = tr('nav.installed'); sub = tr('list.onDisk', { size: fmtSize(list.reduce((s, g) => s + g.sizeOnDisk, 0)) }); }
+  if (r.view === 'favorites') { list = list.filter(isFav); title = tr('nav.favorites'); sub = tr('list.favSync'); }
+  if (r.view === 'history') { list = list.filter((g) => g.lastPlayed); title = tr('nav.history'); sort = 'recent'; }
   if (r.view === 'collection') {
     const c = state.lib.collections.find((x) => x.id === r.id);
-    title = c ? c.name : 'Collection';
+    title = c ? c.name : tr('list.collection');
     list = c ? list.filter((g) => c.apps.includes(g.key)) : [];
-    sub = 'Collection Steam';
+    sub = tr('list.steamCollection');
   }
   if (r.view === 'store') {
     list = list.filter((g) => g.store === r.id);
     title = STORE_NAME[r.id];
-    if (r.id !== 'steam') sub = 'Temps de jeu mesuré par le launcher';
+    if (r.id !== 'steam') sub = tr('list.measured');
   }
-  if (r.view === 'search') { title = `Résultats pour « ${state.search} »`; list = typeof searchGames === 'function' ? searchGames(list, state.search) : list.filter((g) => g.name.toLowerCase().includes(state.search.toLowerCase())); }
+  if (r.view === 'search') { title = tr('list.results', { q: state.search }); list = typeof searchGames === 'function' ? searchGames(list, state.search) : list.filter((g) => g.name.toLowerCase().includes(state.search.toLowerCase())); }
   if (r.mood && r.mood !== 'all') { list = list.filter((g) => g.moods.includes(r.mood)); title += ` · ${MOODS[r.mood]}`; }
   if (r.view === 'mycoll' || r.view === 'hidden') ({ list, title, sub } = specialList(r, list, title, sub));
   const unfiltered = list.length;
@@ -466,12 +473,12 @@ function viewList() {
   const layout = state.local.layout;
   const toolbar = `
     <div class="toolbar">
-      <div class="stack-6"><h1>${esc(title)}</h1><span class="sub">${list.length} jeu${list.length > 1 ? "x" : ""}${list.length !== unfiltered ? ` sur ${unfiltered}` : ""}${sub ? " · " + esc(sub) : ""}</span></div>
+      <div class="stack-6"><h1>${esc(title)}</h1><span class="sub">${tr('common.nGames', { n: list.length })}${list.length !== unfiltered ? ` ${tr('list.of', { n: unfiltered })}` : ""}${sub ? " · " + esc(sub) : ""}</span></div>
       <div class="actions" style="align-items:center">
-        ${r.view !== 'history' ? `<label class="sr-only" for="sort">Trier par</label><select id="sort" class="select">${Object.entries(SORTS).map(([k, [l]]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>Trier : ${l}</option>`).join('')}</select>` : ''}
-        <div class="seg-chips" role="group" aria-label="Affichage">
-          <button type="button" class="${layout === 'grid' ? 'on' : ''}" data-layout="grid" aria-label="Grille">${ICONS.grid}</button>
-          <button type="button" class="${layout === 'list' ? 'on' : ''}" data-layout="list" aria-label="Liste">${ICONS.list}</button>
+        ${r.view !== 'history' ? `<label class="sr-only" for="sort">${tr('list.sortBy')}</label><select id="sort" class="select">${Object.entries(SORTS).map(([k, [l]]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${tr('list.sort', { label: l })}</option>`).join('')}</select>` : ''}
+        <div class="seg-chips" role="group" aria-label="${tr('list.layout')}">
+          <button type="button" class="${layout === 'grid' ? 'on' : ''}" data-layout="grid" aria-label="${tr('list.grid')}">${ICONS.grid}</button>
+          <button type="button" class="${layout === 'list' ? 'on' : ''}" data-layout="list" aria-label="${tr('list.list')}">${ICONS.list}</button>
         </div>
       </div>
     </div>
@@ -479,19 +486,19 @@ function viewList() {
 
   const activity = r.view === 'history' ? activityHtml() : '';
   if (!list.length) {
-    const msg = r.view === 'search' ? ['Aucun jeu trouvé', 'Vérifie l’orthographe ou cherche par studio'] : r.view === 'favorites' ? ['Pas encore de favoris', 'Ajoute un jeu depuis sa fiche avec le cœur, ou dans Steam'] : ['Rien ici pour l’instant', 'Resynchronise si tu viens d’installer quelque chose'];
+    const msg = r.view === 'search' ? [tr('list.none'), tr('list.noneHint')] : r.view === 'favorites' ? [tr('list.noFav'), tr('list.noFavHint')] : [tr('list.empty'), tr('list.emptyHint')];
     return toolbar + activity + emptyBox(msg[0], msg[1]);
   }
   if (layout === 'list') {
     return toolbar + activity + `<div class="list" role="list">
-      <div class="row-item list-head" aria-hidden="true"><span></span><span>Jeu</span><span>Temps de jeu</span><span>Dernière session</span><span>Taille</span><span></span></div>
+      <div class="row-item list-head" aria-hidden="true"><span></span><span>${tr('list.game')}</span><span>${tr('list.playtime')}</span><span>${tr('list.lastSession')}</span><span>${tr('list.size')}</span><span></span></div>
       ${list.map((g) => `<div class="row-item" role="listitem" data-open="${g.key}" tabindex="0">
         <img src="${esc(g.art.header)}" alt="" loading="lazy">
-        <span class="t">${lamp(g) || '<span style="width:6px;flex:none"></span>'}<span class="plat-inline" title="${esc(storeOf(g))}">${platIcon(g.store || 'steam', 14)}</span><span>${esc(g.name)}${isRunning(g) ? ' · en cours' : ''}</span></span>
+        <span class="t">${lamp(g) || '<span style="width:6px;flex:none"></span>'}<span class="plat-inline" title="${esc(storeOf(g))}">${platIcon(g.store || 'steam', 14)}</span><span>${esc(g.name)}${isRunning(g) ? tr('list.running') : ''}</span></span>
         <span class="m">${g.playtime ? fmtPlaytime(g.playtime) : '—'}</span>
         <span class="m">${g.lastPlayed ? fmtRel(g.lastPlayed) : '—'}</span>
-        <span class="m">${g.installed ? fmtSize(g.sizeOnDisk) : 'Non installé'}</span>
-        <span>${g.installed ? `<button type="button" class="btn btn-ghost" data-act="play" data-id="${g.key}">Jouer</button>` : g.managed ? `<button type="button" class="btn btn-ghost" data-act="play" data-id="${g.key}">Ouvrir</button>` : `<button type="button" class="btn btn-ghost" data-act="install" data-id="${g.key}">Installer</button>`}</span>
+        <span class="m">${g.installed ? fmtSize(g.sizeOnDisk) : tr('list.notInstalled')}</span>
+        <span>${g.installed ? `<button type="button" class="btn btn-ghost" data-act="play" data-id="${g.key}">${tr('common.play')}</button>` : g.managed ? `<button type="button" class="btn btn-ghost" data-act="play" data-id="${g.key}">${tr('common.open')}</button>` : `<button type="button" class="btn btn-ghost" data-act="install" data-id="${g.key}">${tr('common.install')}</button>`}</span>
       </div>`).join('')}</div>`;
   }
   return toolbar + activity + `<div class="grid">${list.map((g) => coverCard(g, sort === 'size' && g.installed ? fmtSize(g.sizeOnDisk) : undefined)).join('')}</div>`;
@@ -499,11 +506,11 @@ function viewList() {
 
 function viewGame() {
   const g = byId(state.route.id);
-  if (!g) return emptyBox('Jeu introuvable', 'Il a peut-être été retiré de ta bibliothèque');
+  if (!g) return emptyBox(tr('game.notFound'), tr('game.notFoundHint'));
   const year = g.releaseDate ? new Date(g.releaseDate * 1000).getFullYear() : '';
   const kicker = [g.developer, year].filter(Boolean).join(' · ');
   const collections = (state.lib.collections || []).filter((c) => c.apps.includes(g.key));
-  const controller = { full: 'Prise en charge complète', partial: 'Prise en charge partielle' }[g.controller] || 'Non indiquée';
+  const controller = { full: tr('game.ctrlFull'), partial: tr('game.ctrlPartial') }[g.controller] || tr('game.ctrlNone');
   const fav = isFav(g);
   return `
     <section class="game-hero" data-part="game-hero" id="game-hero" data-hero-key="${g.key}" style="background:${fallbackBg(g)}">
@@ -511,15 +518,15 @@ function viewGame() {
       <div class="shade"></div>
       <div class="inner">
         <div class="title">
-          <button type="button" class="back" data-act="back">${ICONS.back}Retour</button>
+          <button type="button" class="back" data-act="back">${ICONS.back}${tr('common.back')}</button>
           ${kicker || g.installed ? `<span class="kicker">${lamp(g)}${esc(kicker || storeOf(g))}</span>` : ''}
           <img class="logo" src="${esc(g.art.logo)}" alt="${esc(g.name)}" data-onfail="hide-show-title">
           <h1 class="title-fallback" hidden>${esc(g.name)}</h1>
         </div>
         <div class="actions">
           ${playButton(g, 'btn btn-primary btn-big')}
-          <button type="button" class="btn btn-glass btn-sq btn-big" data-act="fav" data-id="${g.key}" aria-label="${fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${fav}">${fav ? ICONS.heartFill : ICONS.heart}</button>
-          <button type="button" class="btn btn-glass btn-sq btn-big" data-act="details" data-id="${g.key}" aria-label="Ouvrir dans ${storeOf(g)}">${ICONS.ext}</button>
+          <button type="button" class="btn btn-glass btn-sq btn-big" data-act="fav" data-id="${g.key}" aria-label="${fav ? tr('game.favRemove') : tr('game.favAdd')}" aria-pressed="${fav}">${fav ? ICONS.heartFill : ICONS.heart}</button>
+          <button type="button" class="btn btn-glass btn-sq btn-big" data-act="details" data-id="${g.key}" aria-label="${tr('common.openIn', { store: storeOf(g) })}">${ICONS.ext}</button>
         </div>
       </div>
     </section>
@@ -532,31 +539,31 @@ function viewGame() {
       <div class="col-main">
         ${richOverview(g)}
         <section class="panel">
-          <h2>Actions rapides</h2>
+          <h2>${tr('game.quick')}</h2>
           <div class="action-grid">
-            ${g.installed ? `<button type="button" class="action" data-act="folder" data-id="${g.key}"><span class="ic">${ICONS.folder}</span><span>Ouvrir le dossier<small>Fichiers du jeu</small></span></button>` : ''}
-            <button type="button" class="action" data-act="store" data-id="${g.key}"><span class="ic">${ICONS.bag}</span><span>Page du magasin<small>DLC, avis, actus</small></span></button>
-            <button type="button" class="action" data-act="details" data-id="${g.key}"><span class="ic">${ICONS.ext}</span><span>${g.store === 'steam' ? 'Fiche dans Steam<small>Succès, propriétés</small>' : g.store === 'custom' ? 'Fiche du jeu<small>Ajouté à la main</small>' : `${esc(storeOf(g))}<small>Options, vérification</small>`}</span></button>
+            ${g.installed ? `<button type="button" class="action" data-act="folder" data-id="${g.key}"><span class="ic">${ICONS.folder}</span><span>${tr('game.openFolder')}<small>${tr('game.files')}</small></span></button>` : ''}
+            <button type="button" class="action" data-act="store" data-id="${g.key}"><span class="ic">${ICONS.bag}</span><span>${tr('game.storePage')}<small>${tr('game.storeSub')}</small></span></button>
+            <button type="button" class="action" data-act="details" data-id="${g.key}"><span class="ic">${ICONS.ext}</span><span>${g.store === 'steam' ? `${tr('game.steamPage')}<small>${tr('game.steamSub')}</small>` : g.store === 'custom' ? `${tr('game.page')}<small>${tr('game.addedManually')}</small>` : `${esc(storeOf(g))}<small>${tr('game.options')}</small>`}</span></button>
             ${g.store === 'custom'
-              ? `<button type="button" class="action danger" data-act="remove-custom" data-id="${g.key}"><span class="ic">${ICONS.trash}</span><span>Retirer du launcher<small>Le jeu reste sur ton disque</small></span></button>`
+              ? `<button type="button" class="action danger" data-act="remove-custom" data-id="${g.key}"><span class="ic">${ICONS.trash}</span><span>${tr('game.removeCustom')}<small>${tr('game.removeCustomSub')}</small></span></button>`
               : !['steam', 'epic', 'gog'].includes(g.store) ? ''
               : g.installed
-              ? `<button type="button" class="action danger" data-act="uninstall" data-id="${g.key}"><span class="ic">${ICONS.trash}</span><span>Désinstaller<small>${g.store === 'gog' ? 'Sans GOG Galaxy' : g.store === 'epic' ? (g.viaLegendary ? 'Sans le Epic Games Launcher' : 'Depuis la bibliothèque Epic') : 'Steam te demandera confirmation'}</small></span></button>`
-              : `<button type="button" class="action" data-act="install" data-id="${g.key}"><span class="ic">${ICONS.download}</span><span>Installer<small>Via ${storeOf(g)}</small></span></button>`}
+              ? `<button type="button" class="action danger" data-act="uninstall" data-id="${g.key}"><span class="ic">${ICONS.trash}</span><span>${tr('common.uninstall')}<small>${g.store === 'gog' ? tr('game.noGalaxy') : g.store === 'epic' ? (g.viaLegendary ? tr('game.noEgl') : tr('game.fromEpic')) : tr('game.steamConfirm')}</small></span></button>`
+              : `<button type="button" class="action" data-act="install" data-id="${g.key}"><span class="ic">${ICONS.download}</span><span>${tr('common.install')}<small>${tr('game.via', { store: storeOf(g) })}</small></span></button>`}
           </div>
         </section>
-        ${g.moods.length ? `<section class="panel"><h2>Ambiance</h2><div class="mood-tags">${g.moods.map((m) => `<span class="mood-tag">${MOODS[m]}</span>`).join('')}</div></section>` : ''}
+        ${g.moods.length ? `<section class="panel"><h2>${tr('game.mood')}</h2><div class="mood-tags">${g.moods.map((m) => `<span class="mood-tag">${MOODS[m]}</span>`).join('')}</div></section>` : ''}
       </div>
       <aside class="col-side">
         ${progressPanel(g)}
         ${howLongPanel(g)}
         ${gamePanels(g)}
         <section class="panel">
-          <h2>Informations</h2>
-          ${[['Développeur', g.developer || '—'], ['Éditeur', g.publisher || '—'], ['Sortie', g.releaseDate ? new Date(g.releaseDate * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'], ['Manette', controller], ['Emplacement', g.installed ? g.library : 'Non installé'], ['Plateforme', storeOf(g)], ...(g.store === 'steam' ? [['AppID', g.appid]] : g.store === 'epic' ? [['AppName', g.appName]] : g.exe ? [['Programme', g.exe]] : [])]
+          <h2>${tr('game.info')}</h2>
+          ${[[tr('game.developer'), g.developer || '—'], [tr('game.publisher'), g.publisher || '—'], [tr('game.release'), g.releaseDate ? fmtDay(g.releaseDate * 1000, { day: 'numeric', month: 'long', year: 'numeric' }) : '—'], [tr('game.controller'), controller], [tr('game.location'), g.installed ? g.library : tr('list.notInstalled')], [tr('game.platform'), storeOf(g)], ...(g.store === 'steam' ? [['AppID', g.appid]] : g.store === 'epic' ? [['AppName', g.appName]] : g.exe ? [[tr('game.program'), g.exe]] : [])]
             .map(([k, v], i) => `${i ? '<div class="sep"></div>' : ''}<div class="kv"><span>${k}</span><span title="${esc(v)}">${esc(v)}</span></div>`).join('')}
         </section>
-        ${collections.length ? `<section class="panel"><h2>Dans tes collections</h2>${collections.map((c) => `<button type="button" class="nav-item small" data-nav="collection" data-id="${esc(c.id)}"><span class="label">${esc(c.name)}</span><span class="count">${c.apps.length}</span></button>`).join('')}</section>` : ''}
+        ${collections.length ? `<section class="panel"><h2>${tr('game.inCollections')}</h2>${collections.map((c) => `<button type="button" class="nav-item small" data-nav="collection" data-id="${esc(c.id)}"><span class="label">${esc(c.name)}</span><span class="count">${c.apps.length}</span></button>`).join('')}</section>` : ''}
       </aside>
     </div>`;
 }
@@ -567,7 +574,7 @@ function viewLoading() {
 }
 
 function viewError(msg) {
-  return emptyBox('Impossible de lire ta bibliothèque Steam', msg, `<button type="button" class="btn btn-ghost" data-act="sync">Réessayer</button>`);
+  return emptyBox(tr('sync.error'), msg, `<button type="button" class="btn btn-ghost" data-act="sync">${tr('common.retry')}</button>`);
 }
 
 // ---------- Rendu ----------
@@ -671,9 +678,9 @@ async function syncOnce(silent) {
     for (const k of ['disks', 'sessions', 'shotsAll']) delete state.cache[k];
     if (!silent) {
       const n = (state.lib.platforms || []).filter((p) => p.count).map((p) => STORE_NAME[p.id]);
-      toast(`${state.lib.games.length} jeux synchronisés · ${n.join(', ')}`);
+      toast(tr('sync.done', { n: state.lib.games.length, stores: n.join(', ') }));
     }
-    if (state.lib.apiError && !silent) toast(`Synchro locale OK — Web API : ${state.lib.apiError}`);
+    if (state.lib.apiError && !silent) toast(tr('sync.apiError', { error: state.lib.apiError }));
   } catch (e) {
     state.error = e.message || String(e);
   } finally {
@@ -702,22 +709,22 @@ async function openSettings() {
   const lib = state.lib;
   const dlg = $('#settings');
   dlg.innerHTML = `<form method="dialog" class="m-body" id="settings-form">
-    <h2>Compte et synchronisation</h2>
-    <p>Le launcher lit ta bibliothèque directement dans les fichiers de Steam : jeux installés, temps de jeu, dernières sessions, favoris et collections. Il se met à jour tout seul quand Steam change quelque chose.</p>
-    ${lib ? `<label class="field">Compte Steam
+    <h2>${tr('account.title')}</h2>
+    <p>${tr('account.intro')}</p>
+    ${lib ? `<label class="field">${tr('account.steam')}
       <select name="steamId">${lib.users.map((u) => `<option value="${u.id64}" ${u.id64 === lib.user.id64 ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
     </label>` : ''}
-    <label class="field">Clé Steam Web API (optionnelle)
-      <input name="apiKey" type="password" placeholder="${prefs.hasApiKey ? esc(prefs.apiKey) + ' (enregistrée)' : 'Colle ta clé ici'}" autocomplete="off">
-      <small>Sans clé, tu vois les jeux installés et ceux déjà lancés sur ce PC. Avec une clé, tu vois <strong>tous</strong> les jeux que tu possèdes, même jamais lancés. Elle se crée sur <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">steamcommunity.com/dev/apikey</a> et reste sur ton PC.</small>
+    <label class="field">${tr('account.key')}
+      <input name="apiKey" type="password" placeholder="${prefs.hasApiKey ? esc(prefs.apiKey) + tr('account.keySaved') : tr('account.keyPaste')}" autocomplete="off">
+      <small>${tr('account.help1')} <strong>${tr('account.help2')}</strong> ${tr('account.help3')} <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">steamcommunity.com/dev/apikey</a> ${tr('account.help4')}</small>
     </label>
-    ${prefs.hasApiKey ? `<div class="actions"><button type="button" class="btn btn-ghost" data-clear-key="steam">Supprimer la clé enregistrée</button></div>` : ''}
-    ${lib && lib.apiError ? `<div class="note err">Web API : ${esc(lib.apiError)}</div>` : ''}
+    ${prefs.hasApiKey ? `<div class="actions"><button type="button" class="btn btn-ghost" data-clear-key="steam">${tr('account.keyRemove')}</button></div>` : ''}
+    ${lib && lib.apiError ? `<div class="note err">${tr('account.apiState', { error: esc(lib.apiError) })}</div>` : ''}
     ${settingsSystem(prefs)}
-    ${lib ? `<div class="note">Steam : ${esc(lib.steamPath)}<br>Dernière synchro : ${new Date(lib.syncedAt).toLocaleTimeString('fr-FR')}</div>` : ''}
+    ${lib ? `<div class="note">${tr('account.steamPath', { path: esc(lib.steamPath) })}<br>${tr('account.lastSync', { time: new Date(lib.syncedAt).toLocaleTimeString(getLocale()) })}</div>` : ''}
     <div class="m-actions">
-      <button type="button" class="btn btn-ghost" value="cancel" data-close>Annuler</button>
-      <button type="submit" class="btn btn-light" style="height:40px;border-radius:10px;font-size:13px" value="save">Enregistrer et resynchroniser</button>
+      <button type="button" class="btn btn-ghost" value="cancel" data-close>${tr('common.cancel')}</button>
+      <button type="submit" class="btn btn-light" style="height:40px;border-radius:10px;font-size:13px" value="save">${tr('account.save')}</button>
     </div>
   </form>`;
   dlg.showModal();
@@ -747,9 +754,9 @@ async function doAction(act, id, el) {
   switch (act) {
     case 'play':
       api.play(id).then((r) => { if (r && r.error) toast(r.error); }).catch((e) => toast(cleanErr(e)));
-      toast(g && g.needsUpdate ? `Mise à jour de ${g.name} via ${storeOf(g)}…` : `Lancement de ${g ? g.name : 'du jeu'}…`);
+      toast(g && g.needsUpdate ? tr('toast.updating', { name: g.name, store: storeOf(g) }) : tr('toast.launching', { name: g ? g.name : tr('toast.theGame') }));
       break;
-    case 'install': api.install(id); toast(`Installation de ${g ? g.name : 'du jeu'} demandée à ${g ? storeOf(g) : 'Steam'}`); break;
+    case 'install': api.install(id); toast(tr('toast.installAsked', { name: g ? g.name : tr('toast.theGame'), store: g ? storeOf(g) : 'Steam' })); break;
     case 'uninstall': api.uninstall(id); break;
     case 'store': api.store(id); break;
     case 'details': api.details(id); break;
@@ -761,7 +768,7 @@ async function doAction(act, id, el) {
       if (fav && g.favorite) state.local.favRemove.push(g.key);
       if (!fav && !g.favorite) state.local.favAdd.push(g.key);
       saveLocal();
-      toast(fav ? 'Retiré des favoris du launcher' : 'Ajouté aux favoris du launcher');
+      toast(fav ? tr('toast.favRemoved') : tr('toast.favAdded'));
       render();
       break;
     }
@@ -786,7 +793,7 @@ async function doAction(act, id, el) {
     case 'store-home': api.openStoreHome(); break;
     case 'remove-custom':
       await api.removeCustom(id);
-      toast(`${g ? g.name : 'Le jeu'} a été retiré du launcher`);
+      toast(tr('toast.removed', { name: g ? g.name : tr('toast.theGameCap') }));
       await sync(true);
       go({ view: 'all' }, false);
       break;
@@ -856,7 +863,7 @@ api.onRunningChanged((keys) => {
   const started = state.seenRunning ? state.running.filter((k) => !before.includes(k)) : [];
   state.seenRunning = true;
   const stopped = before.filter((k) => !state.running.includes(k));
-  for (const k of started) { const g = byId(k); if (g) toast(`${g.name} est lancé`); }
+  for (const k of started) { const g = byId(k); if (g) toast(tr('toast.started', { name: g.name })); }
   if (stopped.length) delete state.cache.sessions; // une session vient de se terminer
   if (stopped.some((k) => !k.includes(':'))) sync(true); // partie Steam finie : nouveau temps de jeu
   else renderSoon({ quiet: true });
@@ -871,5 +878,9 @@ api.onRunningChanged((keys) => {
   state.local.favRemove = (state.local.favRemove || []).map(String);
   state.local.status = state.local.status || {};
   state.local.notes = state.local.notes || {};
-  sync(true);
+  // Page rechargée (changement de langue) : la réponse peut arriver avant la fin du chargement des autres scripts
+  if (document.readyState === 'loading') await new Promise((r) => { document.addEventListener('DOMContentLoaded', r, { once: true }); });
+  await sync(true);
+  // Langue changée dans les réglages : la page vient d'être rechargée, on y revient
+  if (sessionStorage.getItem('reopen-settings')) { sessionStorage.removeItem('reopen-settings'); openSettings(); }
 })();

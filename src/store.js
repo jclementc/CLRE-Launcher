@@ -1,11 +1,13 @@
 // Fiche magasin enrichie (description, trailers, captures, tags, configuration requise)
 // et caractéristiques du PC pour comparer avec la configuration demandée.
 const os = require('os');
+const { tr, steamLang, onChange } = require('./i18n');
 const fs = require('fs');
 const { execFile } = require('child_process');
 const { PS_UTF8 } = require('./reg');
 
 const cache = new Map();
+onChange(() => cache.clear()); // descriptions redemandées dans la nouvelle langue
 
 const decode = (s) => String(s || '')
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -27,10 +29,10 @@ function parseRequirements(html) {
 async function storeDetails(appid) {
   const hit = cache.get(appid);
   if (hit && hit.t > Date.now() - 6 * 3600e3) return hit.v;
-  const r = await fetch(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=french&cc=FR`);
-  if (!r.ok) throw new Error(`Fiche magasin indisponible (HTTP ${r.status})`);
+  const r = await fetch(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=${steamLang()}&cc=FR`);
+  if (!r.ok) throw new Error(tr('err.storePage', { status: r.status }));
   const j = ((await r.json()) || {})[appid];
-  if (!j || !j.success) throw new Error('Ce jeu n’a plus de page sur le magasin Steam');
+  if (!j || !j.success) throw new Error(tr('err.noStorePage'));
   const d = j.data;
   const v = {
     short: decode(d.short_description || ''),

@@ -86,5 +86,13 @@
       "label": "Cases à cocher à l’ancienne",
       "default": true
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Millennium",
+      "description": "The early 2000s desktop: blue title bars, task pane, big green button.",
+      "options": { "checkboxes": "Old-school checkboxes" },
+      "schemes": { "Bleu": "Blue", "Olive": "Olive", "Argent": "Silver" }
+    }
+  }
 }

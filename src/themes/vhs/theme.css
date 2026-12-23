@@ -152,6 +152,7 @@ select option { background: var(--tape-panel); color: var(--osd); }
   font-family: var(--osd-font); font-size: 22px; letter-spacing: 0.06em; color: var(--osd); text-shadow: var(--fringe), 0 0 6px rgb(0 0 0 / 0.8);
   animation: vhs-sec 60s steps(60) infinite, vhs-min 3600s steps(60) infinite;
 }
+:root[lang="en"].theme-opt-osd body::after { content: "PLAY ▶   SP 0:" counter(vhs-m, decimal-leading-zero) ":" counter(vhs-s, decimal-leading-zero); }
 @keyframes vhs-sec { from { --vhs-s: 0; } to { --vhs-s: 60; } }
 @keyframes vhs-min { from { --vhs-m: 0; } to { --vhs-m: 60; } }
 

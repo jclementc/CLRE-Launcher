@@ -1,5 +1,6 @@
 // Lecture et écriture de fichiers .zip, sans dépendance (méthodes « stocké » et « deflate »).
 // Sert aux thèmes : on ne lit que des archives petites, entièrement en mémoire.
+const { tr } = require('./i18n');
 const zlib = require('zlib');
 
 const crc32 = (buf) => (typeof zlib.crc32 === 'function' ? zlib.crc32(buf) >>> 0 : null);
@@ -11,14 +12,14 @@ function readZip(buf, { maxEntries = 500, maxTotal = 50 * 1024 * 1024 } = {}) {
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i--) {
     if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new Error('Archive .zip illisible');
+  if (eocd < 0) throw new Error(tr('zipErr.unreadable'));
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
-  if (count > maxEntries) throw new Error('Archive trop grosse (trop de fichiers)');
+  if (count > maxEntries) throw new Error(tr('zipErr.tooMany'));
   const out = [];
   let total = 0;
   for (let n = 0; n < count; n++) {
-    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw new Error('Archive .zip abîmée');
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw new Error(tr('zipErr.broken'));
     const flags = buf.readUInt16LE(p + 8);
     const method = buf.readUInt16LE(p + 10);
     const crc = buf.readUInt32LE(p + 16);
@@ -31,19 +32,19 @@ function readZip(buf, { maxEntries = 500, maxTotal = 50 * 1024 * 1024 } = {}) {
     const name = buf.slice(p + 46, p + 46 + nlen).toString(flags & 0x800 ? 'utf8' : 'latin1').replace(/\\/g, '/');
     p += 46 + nlen + elen + clen;
     if (name.endsWith('/')) continue; // dossier
-    if (flags & 1) throw new Error('Archive chiffrée non prise en charge');
+    if (flags & 1) throw new Error(tr('zipErr.encrypted'));
     total += usize;
-    if (total > maxTotal) throw new Error('Archive trop grosse');
-    if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) throw new Error('Archive .zip abîmée');
+    if (total > maxTotal) throw new Error(tr('zipErr.tooBig'));
+    if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) throw new Error(tr('zipErr.broken'));
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const raw = buf.slice(start, start + csize);
     let data;
     if (method === 0) data = raw;
     else if (method === 8) data = zlib.inflateRawSync(raw, { maxOutputLength: Math.max(usize, 1) });
-    else throw new Error(`Compression non prise en charge (${method})`);
-    if (data.length !== usize) throw new Error('Archive .zip abîmée');
+    else throw new Error(tr('zipErr.method', { method }));
+    if (data.length !== usize) throw new Error(tr('zipErr.broken'));
     const c = crc32(data);
-    if (c !== null && c !== crc) throw new Error(`Fichier abîmé dans l'archive : ${name}`);
+    if (c !== null && c !== crc) throw new Error(tr('zipErr.file', { name }));
     out.push({ name, data });
   }
   return out;

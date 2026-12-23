@@ -63,5 +63,13 @@
       "label": "Liserés de couleur entre les panneaux",
       "default": true
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Arena",
+      "description": "Player’s navigator: deep black, colored edges between panels, slanted active entry, glowing wave relief in the background.",
+      "options": { "waves": "Wave relief in the background", "frames": "Colored edges between panels" },
+      "schemes": { "Rouge": "Red", "Violet": "Purple", "Cyan": "Cyan", "Vert toxique": "Toxic green", "Orange": "Orange", "Rose": "Pink" }
+    }
+  }
 }

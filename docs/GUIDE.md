@@ -271,6 +271,7 @@ Ouvre-les avec le rond en haut à droite (« Compte et réglages »).
 - **GOG** et **Epic Games** : connexion du compte, et dossier où installer les jeux.
 - **itch.io** : clé API pour voir tous tes jeux itch.io.
 - **Général** :
+  - la langue de l'interface, français ou anglais (celle de Windows par défaut ; anglais si Windows est dans une autre langue) ;
   - garder le launcher dans la barre des tâches à la fermeture ;
   - le raccourci `Ctrl Alt L` ;
   - le démarrage avec Windows (version `.exe` seulement) ;
@@ -447,6 +448,7 @@ src/
   workshop.js        Mods Steam Workshop
   system.js          Discord, raccourcis Bureau, mises à jour
   overlay.js         Fenêtre « Infos en jeu »
+  i18n/              Textes de l'interface (fr.js, en.js) et fonctions de langue (index.js)
   renderer/
     index.html       Fenêtre principale
     app.js           Vues de base, navigation, réglages
@@ -467,6 +469,15 @@ assets/              Logo et icônes
 scripts/             Génération des icônes, vérification de la syntaxe
 test/                Tests automatiques
 ```
+
+### Textes et langues
+
+Aucun texte visible n'est écrit en dur : le code appelle `tr('groupe.cle', { variables })`, et `index.html` utilise `data-i18n`, `data-i18n-title`, `data-i18n-aria-label` et `data-i18n-placeholder`. Les textes sont dans `src/i18n/fr.js` et `src/i18n/en.js`.
+
+- **Ajouter un texte** : même clé dans les deux fichiers. `npm test` échoue si une clé manque, ne sert plus, ou perd une variable.
+- **Pluriel** : `{ one: '{n} jeu', other: '{n} jeux' }`, choisi avec la variable `n`.
+- **Dates et nombres** : `fmtDay`, `fmtNum`, `fmtMin`, qui suivent la langue et le format régional de Windows.
+- **Ajouter une langue** : la marche à suivre est en tête de `src/i18n/index.js`.
 
 Captures automatiques de l'interface pour tester (en dev seulement) :
 

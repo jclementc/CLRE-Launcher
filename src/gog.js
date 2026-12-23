@@ -3,6 +3,7 @@
 // publics du client Galaxy, comme Heroic ou Lutris). Le jeton est chiffré par Windows (safeStorage).
 // Installation : on télécharge l'installateur hors-ligne du jeu (le même que sur gog.com) puis on le
 // lance en mode silencieux. Il s'enregistre dans le registre GOG, donc la synchro le voit tout seul.
+const { tr, getLang } = require('./i18n');
 const fs = require('fs');
 const path = require('path');
 const { writeAtomic, removeAtomic } = require('./fsutil');
@@ -23,7 +24,7 @@ const sizeOf = (s) => {
   if (!m) return 0;
   return Number(m[1]) * ({ B: 1, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }[m[2].toUpperCase()] || 1);
 };
-const safeName = (s) => String(s).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/[. ]+$/, '').trim() || 'Jeu';
+const safeName = (s) => String(s).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/[. ]+$/, '').trim() || tr('list.game');
 const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 class Gog {
@@ -87,15 +88,15 @@ class Gog {
   async tokenRequest(params) {
     const q = new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, ...params });
     const r = await fetch(`https://auth.gog.com/token?${q}`);
-    if (!r.ok) throw new Error(`GOG a refusé la connexion (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(tr('gogErr.refused', { status: r.status }));
     const j = await r.json();
-    if (!j.access_token) throw new Error('Réponse de GOG inattendue');
+    if (!j.access_token) throw new Error(tr('gogErr.unexpected'));
     return { access: j.access_token, refresh: j.refresh_token, expires: Date.now() + (j.expires_in || 3600) * 1000 - 60e3, userId: j.user_id };
   }
 
   async token() {
     await this.ready;
-    if (!this.auth) throw Object.assign(new Error('Connecte ton compte GOG'), { code: 'nologin' });
+    if (!this.auth) throw Object.assign(new Error(tr('gog.needAccount')), { code: 'nologin' });
     if (Date.now() < this.auth.expires) return this.auth.access;
     // Plusieurs demandes en même temps : un seul renouvellement (le jeton de renouvellement ne sert qu'une fois)
     if (!this.refreshing) this.refreshing = this.refreshToken().finally(() => { this.refreshing = null; });
@@ -108,14 +109,14 @@ class Gog {
       return t.access;
     } catch (e) {
       // 400 / 401 : jeton refusé. Une limite de requêtes (429) ou une panne ne doit pas déconnecter le compte.
-      if (/HTTP 40[01]\b/.test(e.message)) { this.writeAuth(null); throw Object.assign(new Error('Ta connexion GOG a expiré, reconnecte-toi'), { code: 'nologin' }); }
+      if (/HTTP 40[01]\b/.test(e.message)) { this.writeAuth(null); throw Object.assign(new Error(tr('gogErr.expired')), { code: 'nologin' }); }
       throw e;
     }
   }
 
   async api(url) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${await this.token()}` } });
-    if (!r.ok) throw new Error(`GOG indisponible (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(tr('gogErr.down', { status: r.status }));
     return r.json();
   }
 
@@ -140,14 +141,14 @@ class Gog {
     const s = String(text || '').trim();
     let code = '';
     try { code = new URL(s).searchParams.get('code') || ''; } catch { code = /^[\w-]{20,}$/.test(s) ? s : ''; }
-    if (!code) throw new Error('Colle l’adresse complète de la page GOG affichée après la connexion');
+    if (!code) throw new Error(tr('gogErr.pasteUrl'));
     return this.finishLogin(code);
   }
 
   login(parent) {
     return new Promise((resolve, reject) => {
       const w = new BrowserWindow({
-        parent, modal: !!parent, width: 520, height: 720, autoHideMenuBar: true, title: 'Connexion à GOG',
+        parent, modal: !!parent, width: 520, height: 720, autoHideMenuBar: true, title: tr('gogErr.loginTitle'),
         webPreferences: { partition: 'gog-login', contextIsolation: true, nodeIntegration: false, sandbox: true },
       });
       let done = false;
@@ -156,7 +157,7 @@ class Gog {
         done = true;
         const code = new URL(url).searchParams.get('code');
         w.destroy();
-        if (!code) return reject(new Error('Connexion GOG annulée'));
+        if (!code) return reject(new Error(tr('gogErr.cancelled')));
         try { resolve(await this.finishLogin(code)); } catch (e) { reject(e); }
       };
       for (const ev of ['will-redirect', 'will-navigate', 'did-navigate']) w.webContents.on(ev, (_e, url) => check(url));
@@ -168,7 +169,7 @@ class Gog {
       w.webContents.on('did-create-window', (child) => {
         for (const ev of ['will-redirect', 'will-navigate', 'did-navigate']) child.webContents.on(ev, (_e, url) => check(url));
       });
-      w.on('closed', () => { if (!done) { done = true; reject(new Error('Connexion GOG annulée')); } });
+      w.on('closed', () => { if (!done) { done = true; reject(new Error(tr('gogErr.cancelled'))); } });
       w.loadURL(this.authUrl());
     });
   }
@@ -206,14 +207,14 @@ class Gog {
   async installerFiles(id) {
     const d = await this.api(`${EMBED}/account/gameDetails/${id}.json`);
     // GOG renvoie une liste vide quand le jeu n'est pas sur le compte connecté
-    if (Array.isArray(d) || !d.title) throw new Error(`Ce jeu n’est pas sur ton compte GOG${this.auth && this.auth.username ? ` (${this.auth.username})` : ''}`);
+    if (Array.isArray(d) || !d.title) throw new Error(tr('gogErr.notOwned', { account: this.auth && this.auth.username ? ` (${this.auth.username})` : '' }));
     const pickWin = (downloads) => {
       const langs = (downloads || []).filter((x) => Array.isArray(x) && x[1] && (x[1].windows || []).length);
-      const pick = langs.find(([l]) => /fran/i.test(l)) || langs.find(([l]) => /english/i.test(l)) || langs[0];
+      const pick = (getLang() === 'fr' && langs.find(([l]) => /fran/i.test(l))) || langs.find(([l]) => /english/i.test(l)) || langs[0];
       return pick ? pick[1].windows : [];
     };
     const base = pickWin(d.downloads);
-    if (!base.length) throw new Error('Pas d’installateur Windows pour ce jeu');
+    if (!base.length) throw new Error(tr('gogErr.noInstaller'));
     // Groupe 0 : le jeu ; groupes suivants : les DLC possédés, installés dans le même dossier
     const files = base.map((f) => ({ url: f.manualUrl, size: sizeOf(f.size), name: f.name, group: 0 }));
     (d.dlcs || []).forEach((dlc, i) => {
@@ -281,7 +282,7 @@ class Gog {
     const free = (() => { try { const s = fs.statfsSync(root); return s.bavail * s.bsize; } catch { return null; } })();
     // Installateur + jeu installé : il faut environ deux fois la taille
     const need = total * (opts.installDir ? 1.1 : 2.1);
-    if (free != null && total && free < need) throw new Error(`Pas assez de place sur ${path.parse(root).root} : il faut environ ${Math.ceil(need / 1e9)} Go`);
+    if (free != null && total && free < need) throw new Error(tr('gogErr.noSpace', { disk: path.parse(root).root, size: Math.ceil(need / 1e9) }));
     const title = name || info.title;
     const job = {
       key, id, name: title, state: 'queued', error: '', bytes: 0, total, update: !!opts.installDir,
@@ -351,7 +352,7 @@ class Gog {
     // Un installateur par groupe (jeu puis DLC) : le premier .exe du groupe, les .bin l'accompagnent
     const groups = [...new Set(j.files.map((f) => f.group || 0))];
     const setups = groups.map((gr) => j.files.filter((f) => (f.group || 0) === gr).map((f) => f.path).find((p) => /\.exe$/i.test(p))).filter(Boolean);
-    if (!setups.length) throw new Error('Installateur introuvable dans le téléchargement');
+    if (!setups.length) throw new Error(tr('gogErr.installerMissing'));
     await this.install(setups, j.installDir, j.id);
     try { fs.rmSync(j.dlDir, { recursive: true, force: true }); } catch { /* rien */ }
     this.jobs = this.jobs.filter((x) => x !== j);
@@ -381,7 +382,7 @@ class Gog {
       fs.rmSync(f.path, { force: true });
       return this.download(j, f, signal);
     }
-    if (!r.ok) throw new Error(`Téléchargement refusé par GOG (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(tr('gogErr.dlRefused', { status: r.status }));
     const partial = r.status === 206;
     if (!f.path) f.path = path.join(j.dlDir, safeName(decodeURIComponent(path.basename(new URL(r.url).pathname))) || `setup-${j.id}.exe`);
     const len = Number(r.headers.get('content-length') || 0);
@@ -425,7 +426,7 @@ class Gog {
     const script = setups.map((s) => `$p = Start-Process -FilePath ${psQuote(s)} -ArgumentList ${psQuote(args)} -Wait -PassThru; if ($null -eq $first) { $first = $p.ExitCode }`).join('\n') + '\nexit $first';
     const code = await Gog.elevated(script);
     if (Gog.installed(dir, id) || !code) return;
-    throw new Error(code === 1223 ? 'Installation annulée : Windows n’a pas eu l’autorisation' : `L’installateur a échoué (code ${code})`);
+    throw new Error(code === 1223 ? tr('gogErr.noUac') : tr('gogErr.installerFailed', { code }));
   }
 
   // Désinstallation sans GOG Galaxy : désinstalleurs Inno du jeu et des DLC (unins000.exe, unins001.exe…),
@@ -433,19 +434,19 @@ class Gog {
   async uninstall(dir, id) {
     id = String(id);
     // L'identifiant est écrit dans un script lancé en administrateur : uniquement des chiffres
-    if (!/^\d+$/.test(id)) throw new Error('Identifiant GOG invalide');
+    if (!/^\d+$/.test(id)) throw new Error(tr('gogErr.badId'));
     let unins = [];
     try { unins = fs.readdirSync(dir).filter((f) => /^unins\d+\.exe$/i.test(f)).sort().reverse(); } catch { /* dossier absent */ }
     const info = path.join(dir, `goggame-${id}.info`);
     const reg = `if (-not (Test-Path -LiteralPath ${psQuote(info)})) { Get-ChildItem 'HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games' -ErrorAction SilentlyContinue | Where-Object { $v = Get-ItemProperty -LiteralPath $_.PSPath; $v.gameID -eq '${id}' -or $v.dependsOn -eq '${id}' } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }`;
     if (!unins.length) {
-      if (fs.existsSync(info)) throw new Error('Désinstalleur GOG introuvable dans le dossier du jeu');
+      if (fs.existsSync(info)) throw new Error(tr('gogErr.noUninstaller'));
       await Gog.elevated(reg); // dossier déjà supprimé à la main : on nettoie juste le registre
       return;
     }
     const script = [...unins.map((u) => `Start-Process -FilePath ${psQuote(path.join(dir, u))} -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait`), reg].join('\n');
     const code = await Gog.elevated(script);
-    if (fs.existsSync(info)) throw new Error(code === 1223 ? 'Désinstallation annulée : Windows n’a pas eu l’autorisation' : 'La désinstallation a échoué');
+    if (fs.existsSync(info)) throw new Error(code === 1223 ? tr('gogErr.noUacUninstall') : tr('gogErr.uninstallFailed'));
     try { if (!fs.readdirSync(dir).length) fs.rmdirSync(dir); } catch { /* rien */ }
   }
 }

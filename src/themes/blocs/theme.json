@@ -93,5 +93,13 @@
       "label": "Police pixel pour les menus",
       "default": true
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Blocks",
+      "description": "Block sandbox: flat sky, pixel clouds and hills, raised stone panels, block buttons that press in and a pixel font.",
+      "options": { "landscape": "Block landscape in the background", "pixelfont": "Pixel font for menus" },
+      "schemes": { "Prairie": "Meadow", "Neige": "Snow", "Désert": "Desert", "Grotte": "Cave" }
+    }
+  }
 }

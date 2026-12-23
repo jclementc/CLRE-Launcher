@@ -59,5 +59,13 @@
   "options": [
     { "id": "cut", "type": "toggle", "label": "Coins coupés", "default": true },
     { "id": "stripes", "type": "toggle", "label": "Rayures et formes en fond", "default": true }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Tactical",
+      "description": "Tactical shooter interface: midnight blue and cream, bright red accent, cut corners, condensed capitals.",
+      "options": { "cut": "Cut corners", "stripes": "Stripes and shapes in the background" },
+      "schemes": { "Nuit": "Night", "Craie": "Chalk", "Sarcelle": "Teal", "Or": "Gold" }
+    }
+  }
 }
