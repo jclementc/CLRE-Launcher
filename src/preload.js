@@ -122,6 +122,8 @@ contextBridge.exposeInMainWorld('launcher', {
   exportData: call('data:export'),
   importData: call('data:import'),
   checkUpdate: call('update:check'),
+  foundUpdate: call('update:found'),
+  onLauncherUpdate: on('launcher-update'),
   downloadUpdate: call('update:download'),
   installUpdate: call('update:install'),
   appVersion: call('app-version'),

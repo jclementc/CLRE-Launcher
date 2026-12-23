@@ -98,7 +98,7 @@ async function checkUpdate(repo, current) {
   const rel = await r.json();
   const assets = rel.assets || [];
   const exe = assets.find((a) => /\.exe$/i.test(a.name));
-  const out = { latest: rel.tag_name, current, available: newer(rel.tag_name, current) && !!exe, notes: (rel.body || '').slice(0, 600), name: rel.name || rel.tag_name };
+  const out = { latest: rel.tag_name, current, available: newer(rel.tag_name, current) && !!exe, notes: (rel.body || '').slice(0, 4000), name: rel.name || rel.tag_name };
   if (!out.available) return out;
   // Empreinte SHA-256 : celle que GitHub calcule pour chaque fichier publié,
   // ou à défaut un fichier « <nom>.sha256 » / « SHA256SUMS » joint à la release.

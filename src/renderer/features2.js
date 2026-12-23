@@ -574,6 +574,7 @@ settingsSystem = function (prefs) {
     <small id="sgdb-status">Permet de choisir jaquettes, bannières, arrière-plans et logos sur SteamGridDB (Visuels du jeu). La clé est gratuite : steamgriddb.com › ton profil › Préférences › API</small>
   </fieldset>
   <fieldset class="field set"><legend>Mises à jour du launcher</legend>
+    <label class="check"><input type="checkbox" name="autoUpdate" ${s.autoUpdate !== false ? 'checked' : ''}> Chercher une nouvelle version au démarrage</label>
     <div class="pick"><input name="updateRepo" value="${esc(s.updateRepo || '')}" placeholder="propriétaire/depot sur GitHub"><button type="button" class="btn btn-ghost" id="check-update">Vérifier</button></div>
     <small id="update-status">Version installée : <span id="app-version"></span>. Le launcher cherche les nouvelles versions publiées sur ce dépôt</small>
   </fieldset>
@@ -633,6 +634,7 @@ function readExtraSettings(f) {
     discordEnabled: !!f.get('discordEnabled'),
     sgdbNsfw: !!f.get('sgdbNsfw'),
     updateRepo: String(f.get('updateRepo') || '').trim(),
+    autoUpdate: !!f.get('autoUpdate'),
     backupDir: f.get('backupDir') || undefined,
     autoBackup: !!f.get('autoBackup'),
   };
@@ -667,13 +669,37 @@ new MutationObserver(() => {
     const u = await api.checkUpdate();
     if (u.error) { st.textContent = u.error; return; }
     if (!u.available) { st.textContent = `Tu as la dernière version (${u.current})`; return; }
-    st.innerHTML = `Nouvelle version ${esc(u.latest)} disponible. <button type="button" class="link-btn" id="dl-update">Télécharger et installer</button>`;
-    $('#dl-update', dlg).onclick = async () => {
-      st.textContent = 'Téléchargement…';
-      try { await api.downloadUpdate(); st.textContent = 'Prêt. Le launcher va redémarrer'; setTimeout(() => api.installUpdate(), 800); } catch (e) { st.textContent = cleanErr(e); }
-    };
+    st.innerHTML = `Nouvelle version ${esc(u.latest)} disponible. <button type="button" class="link-btn" id="dl-update">Voir et installer</button>`;
+    $('#dl-update', dlg).onclick = () => { dlg.close(); openLauncherUpdate(u); };
   };
 }).observe($('#settings'), { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+// Nouvelle version du launcher : nouveautés, puis téléchargement et redémarrage
+async function openLauncherUpdate(found) {
+  const u = found || await api.foundUpdate();
+  if (!u) return toast('Le launcher est à jour');
+  // Notes de version : le Markdown de GitHub, sans sa mise en forme ni l'empreinte du fichier
+  const notes = String(u.notes || '').split('\n').filter((l) => !/SHA-256/i.test(l)).map((l) => l.replace(/^#+\s*/, '').replace(/^\s*[-*]\s+/, '• ').replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')).join('\n').trim();
+  modal(`<h2>CLRE-Launcher ${esc(String(u.latest).replace(/^v/i, ''))}</h2><p>Tu as la version ${esc(u.current)}. Tes jeux et tes réglages sont conservés.</p>
+    ${notes ? `<div class="up-notes">${esc(notes)}</div>` : ''}
+    <small id="up-state" role="status"></small>
+    <div class="m-actions"><button type="button" class="btn btn-ghost" data-close>Plus tard</button><button type="submit" class="btn btn-light" autofocus>Mettre à jour</button></div>`,
+  (dlg, form) => {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const st = $('#up-state', form);
+      const btn = $('[type=submit]', form);
+      btn.disabled = true;
+      st.textContent = 'Téléchargement… Le launcher redémarrera tout seul.';
+      try {
+        await api.downloadUpdate();
+        // Fenêtre fermée ou remplacée pendant le téléchargement : on ne redémarre pas par surprise
+        if (!dlg.open || !form.isConnected) return toast('Mise à jour téléchargée · rouvre « Mettre à jour » pour l’installer');
+        st.textContent = 'Prêt. Le launcher va redémarrer';
+        setTimeout(() => api.installUpdate(), 800);
+      } catch (err) { st.textContent = cleanErr(err); btn.disabled = false; }
+    };
+  });
+}
 const cleanErr = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 // ---------- Actions et événements ----------

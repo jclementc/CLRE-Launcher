@@ -113,7 +113,7 @@ const system = () => ({ closeToTray: true, autostart: false, shortcut: true, ...
 const settings = () => {
   const s = readPrefs().settings || {};
   return {
-    notify: { downloads: true, promos: true, friends: true, updates: true, storage: true, recaps: true, party: true, ...(s.notify || {}) },
+    notify: { downloads: true, promos: true, friends: true, updates: true, storage: true, recaps: true, party: true, launcher: true, ...(s.notify || {}) },
     theme: 'dark', // le launcher n'a plus de mode clair
     overlay: { enabled: true, pauseMin: 120, ...(s.overlay || {}) },
     // Réticule : style commun, et les jeux où il s'affiche tout seul (clé du jeu -> true)
@@ -128,6 +128,7 @@ const settings = () => {
     discordEnabled: s.discordEnabled !== false,
     discordBrowse: s.discordBrowse !== false,
     updateRepo: s.updateRepo || UPDATE_REPO,
+    autoUpdate: s.autoUpdate !== false, // chercher une nouvelle version du launcher au démarrage
     backupDir: s.backupDir || path.join(app.getPath('documents'), 'CLRE-Launcher', 'Sauvegardes'),
     gogDir: s.gogDir || path.join(process.env.SystemDrive || 'C:', '\\', 'GOG Games'),
     epicDir: s.epicDir || path.join(process.env.SystemDrive || 'C:', '\\', 'Epic Games'),
@@ -1462,15 +1463,31 @@ app.whenReady().then(() => {
   let pendingUpdate = null;
   // L'adresse et l'empreinte du fichier restent ici : le renderer ne peut pas choisir ce qui est téléchargé.
   let checkedUpdate = null;
-  ipcMain.handle('update:check', async () => {
-    checkedUpdate = null;
+  let foundUpdate = null; // version proposée dans l'interface (sans l'adresse du fichier)
+  const lookForUpdate = async () => {
     try {
       const u = await sys.checkUpdate(settings().updateRepo, app.getVersion());
-      if (u.available) checkedUpdate = u.asset;
       const { asset, ...pub } = u;
+      if (!u.error) { checkedUpdate = u.available ? asset : null; foundUpdate = u.available ? pub : null; }
+      if (win) win.webContents.send('launcher-update', foundUpdate);
       return pub;
     } catch (e) { return { error: e.message }; }
-  });
+  };
+  // Au démarrage, puis deux fois par jour (le launcher peut rester ouvert longtemps dans la barre des tâches).
+  // Une seule notification par version ; le bouton « Mettre à jour » reste, lui, dans la barre du haut.
+  const autoUpdateCheck = async () => {
+    if (!settings().autoUpdate) return;
+    const u = await lookForUpdate();
+    const p = readPrefs();
+    if (u.error || !u.available || p.seenUpdate === u.latest) return;
+    p.seenUpdate = u.latest;
+    writePrefs(p);
+    notify('launcher', `CLRE-Launcher ${u.latest.replace(/^v/i, '')} est disponible`, 'Clique pour voir les nouveautés et mettre à jour', { view: 'launcher-update' });
+  };
+  setTimeout(autoUpdateCheck, 12000);
+  setInterval(autoUpdateCheck, 12 * 3600 * 1000);
+  ipcMain.handle('update:check', lookForUpdate);
+  ipcMain.handle('update:found', () => foundUpdate);
   ipcMain.handle('update:download', async () => {
     if (!app.isPackaged) throw new Error('La mise à jour automatique ne marche que depuis le .exe');
     if (!checkedUpdate) throw new Error('Vérifie d\'abord s\'il existe une nouvelle version');
