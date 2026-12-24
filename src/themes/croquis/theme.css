@@ -162,3 +162,6 @@ h1, h2.section { font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
 :is(.row-switch, .home-toggles) input[type="checkbox"]:checked::after { background: var(--paper); }
 select option { background: var(--paper); color: var(--ink); }
 ::-webkit-scrollbar-thumb { background-color: var(--ink) !important; border: 4px solid var(--paper) !important; border-radius: 999px; background-clip: padding-box !important; }
+
+/* Sur une image sombre, le bouton principal a un contour de papier : il ne se perd plus dans le fond */
+:is(.spotlight, .game-hero) :is(.btn-primary, .btn-light) { box-shadow: 0 0 0 2px var(--paper) !important; }

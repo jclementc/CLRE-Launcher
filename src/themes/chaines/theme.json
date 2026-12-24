@@ -9,25 +9,25 @@
   "schemes": {
     "Bleu": {
       "--accent": "#34bee8",
-      "--accent-deep": "#1e8fc2",
+      "--accent-deep": "#12648b",
       "--accent-rgb": "52 190 232",
       "--brand-rgb": "52 190 232"
     },
     "Vert": {
       "--accent": "#3cc46b",
-      "--accent-deep": "#23964b",
+      "--accent-deep": "#1a6b35",
       "--accent-rgb": "60 196 107",
       "--brand-rgb": "60 196 107"
     },
     "Orange": {
       "--accent": "#ff9a2e",
-      "--accent-deep": "#d9740a",
+      "--accent-deep": "#8f4c00",
       "--accent-rgb": "255 154 46",
       "--brand-rgb": "255 154 46"
     },
     "Rose": {
       "--accent": "#f067a6",
-      "--accent-deep": "#c93f80",
+      "--accent-deep": "#a32c66",
       "--accent-rgb": "240 103 166",
       "--brand-rgb": "240 103 166"
     }

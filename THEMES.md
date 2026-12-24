@@ -65,7 +65,7 @@ et le thème apparaît dans le launcher. Pour une mise à jour, augmente `versio
 | `options` | Interrupteurs. Activé, l'option ajoute la classe `theme-opt-<id>` sur `<html>`. |
 | `css` / `preview` | Par défaut `theme.css` et `preview.png` (vignette 16:10) s'ils existent. |
 | `windowMaterial` | `mica`, `acrylic` ou `tabbed` : matière de fenêtre de Windows 11 (22H2 et plus). Le fond d'écran transparaît, flouté. Le CSS doit alors rendre la page transparente, uniquement sous `:root[data-window-material="mica"]` (sinon, sur Windows 10, garder un fond plein). Exemple : [`bureau-11`](src/themes/bureau-11). |
-| `schemeColorSchemes` | Mode clair/sombre propre à un jeu de couleurs : `{ "Sombre": "dark" }`. Sert surtout avec `windowMaterial`, dont la teinte suit ce mode. |
+| `schemeColorSchemes` | Mode clair/sombre propre à un jeu de couleurs : `{ "Sombre": "dark" }`. À déclarer dès qu'un jeu de couleurs passe du clair au sombre (ou l'inverse) : le launcher en déduit la couleur des textes sur les images, des contrôles natifs et de `windowMaterial`. |
 | `translations` | Textes du thème dans l'autre langue du launcher (facultatif). Sans lui, les textes d'origine s'affichent. |
 
 ```json

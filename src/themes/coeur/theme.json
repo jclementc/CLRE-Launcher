@@ -10,46 +10,50 @@
     "Bonbon": {
       "--pink": "#f5689e",
       "--pink-rgb": "245 104 158",
-      "--pink-deep": "#d9417f",
+      "--pink-deep": "#a82a60",
       "--pink-soft": "#ffd3e4",
       "--pink-bg": "#ffc5dc",
       "--pink-bg-2": "#ffe6f0",
       "--ink": "#5a2a3f",
-      "--ink-2": "#a35a7a",
-      "--sticker": "#ffffff"
+      "--ink-2": "#85445f",
+      "--sticker": "#ffffff",
+      "--pink-fill": "#cf3672"
     },
     "Lilas": {
       "--pink": "#a77bf0",
       "--pink-rgb": "167 123 240",
-      "--pink-deep": "#8456d6",
+      "--pink-deep": "#6a3fbd",
       "--pink-soft": "#e6d8ff",
       "--pink-bg": "#dccbff",
       "--pink-bg-2": "#f1eaff",
       "--ink": "#3f2a5c",
-      "--ink-2": "#7d62a6",
-      "--sticker": "#ffffff"
+      "--ink-2": "#654c8c",
+      "--sticker": "#ffffff",
+      "--pink-fill": "#7d4fd1"
     },
     "Pêche": {
       "--pink": "#ff8a6b",
       "--pink-rgb": "255 138 107",
-      "--pink-deep": "#e2643f",
+      "--pink-deep": "#9e3c1c",
       "--pink-soft": "#ffdccf",
       "--pink-bg": "#ffcfbf",
       "--pink-bg-2": "#ffece4",
       "--ink": "#5c3024",
-      "--ink-2": "#a96a55",
-      "--sticker": "#ffffff"
+      "--ink-2": "#85503f",
+      "--sticker": "#ffffff",
+      "--pink-fill": "#c04a26"
     },
     "Menthe": {
       "--pink": "#4fc49a",
       "--pink-rgb": "79 196 154",
-      "--pink-deep": "#2f9d75",
+      "--pink-deep": "#1a6e4f",
       "--pink-soft": "#cdf3e4",
       "--pink-bg": "#bfeedc",
       "--pink-bg-2": "#e6faf2",
       "--ink": "#24493c",
-      "--ink-2": "#5a8c79",
-      "--sticker": "#ffffff"
+      "--ink-2": "#3f6a59",
+      "--sticker": "#ffffff",
+      "--pink-fill": "#1f7f5c"
     },
     "Bonbon nuit": {
       "--pink": "#f0609a",
@@ -66,7 +70,8 @@
       "--stripe": "rgb(240 96 154 / 0.06)",
       "--dot": "rgb(240 96 154 / 0.35)",
       "--bg-rgb": "29 20 26",
-      "--fg-rgb": "255 236 246"
+      "--fg-rgb": "255 236 246",
+      "--pink-fill": "#c93872"
     },
     "Lilas nuit": {
       "--pink": "#9d72ec",
@@ -83,7 +88,8 @@
       "--stripe": "rgb(157 114 236 / 0.06)",
       "--dot": "rgb(157 114 236 / 0.35)",
       "--bg-rgb": "24 18 35",
-      "--fg-rgb": "255 236 246"
+      "--fg-rgb": "255 236 246",
+      "--pink-fill": "#7d4fd1"
     },
     "Pêche nuit": {
       "--pink": "#f27752",
@@ -100,7 +106,8 @@
       "--stripe": "rgb(242 119 82 / 0.06)",
       "--dot": "rgb(242 119 82 / 0.35)",
       "--bg-rgb": "29 20 17",
-      "--fg-rgb": "255 236 246"
+      "--fg-rgb": "255 236 246",
+      "--pink-fill": "#c04a26"
     }
   },
   "options": [

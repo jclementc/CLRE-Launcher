@@ -30,26 +30,26 @@
 :is(h1, h2.section, .modal h2, .prefs-head h2, .wordmark, .btn, .chip, .icon-btn, .avatar, .select, .filter select, .tag-toggle, .field select, .segmented button, .seg-chips button, .nav-item, .nav-sec-toggle, .nav-title, .kicker, .toast, [data-part="game-card"] .t, [data-part="week-card"] .v), :is(.nav-item, .btn, .kicker) * { font-size-adjust: none; }
 * { border-radius: 0 !important; }
 
-/* Titres : police pixel en capitales, ombre dure décalée */
+/* Titres : police pixel (sans capitales forcées : elle n’a pas de majuscules accentuées), ombre dure décalée */
 h1, h2.section, .modal h2, .prefs-head h2, [data-part="brand"] .wordmark {
-  font-family: var(--pixel); text-transform: uppercase; letter-spacing: 0; font-weight: 400;
+  font-family: var(--pixel); text-transform: none; letter-spacing: 0; font-weight: 400;
   text-shadow: var(--u) var(--u) 0 var(--px-shadow), 0 0 10px var(--glow);
 }
 h2.section { font-size: 16px; line-height: 1.6; }
 .spotlight h1, .game-hero h1 { font-size: 34px; line-height: 1.3; }
 [data-part="brand"] .wordmark { font-size: 10px; }
-[data-part="brand"] .wordmark b { font-weight: 400; color: var(--accent); }
+[data-part="brand"] .wordmark b { font-weight: 400; color: color-mix(in srgb, var(--accent), white 22%); }
 body { text-shadow: 0 0 6px var(--glow); }
 
 /* ── Panneaux : barre latérale et cartes en escalier ── */
 [data-part="sidebar"] { margin: 10px 0 10px 10px; padding-top: 34px; box-shadow: var(--pxb) !important; }
 [data-part="sidebar"] .nav-item, [data-part="nav-collections"] .nav-sec-toggle, .nav-title {
-  font-family: var(--pixel); font-size: 9px; text-transform: uppercase; letter-spacing: 0; line-height: 1.6;
+  font-family: var(--pixel); font-size: 9px; text-transform: none; letter-spacing: 0; line-height: 1.6;
 }
 [data-part="sidebar"] .nav-item { height: 30px; background: transparent; box-shadow: none; padding-left: 22px; position: relative; }
 [data-part="sidebar"] .nav-item .count { font-family: var(--pixel); font-size: 8px; }
 [data-part="sidebar"] .nav-item:hover { background: rgb(var(--fg-rgb) / 0.06); }
-[data-part="sidebar"] .nav-item.active { background: transparent; box-shadow: none; color: var(--accent); }
+[data-part="sidebar"] .nav-item.active { background: transparent; box-shadow: none; color: color-mix(in srgb, var(--accent), white 22%); }
 [data-part="sidebar"] .nav-item.active::before { content: "▶"; position: absolute; left: 6px; font-size: 8px; color: var(--accent); animation: retro-blink 1s steps(1) infinite; }
 [data-part="sidebar"] .nav-item.active svg { color: var(--accent); }
 [data-part="week-card"] { box-shadow: var(--pxb); background: rgb(var(--bg-rgb)); margin: 10px var(--u) var(--u); border-top: 0; }
@@ -58,7 +58,7 @@ body { text-shadow: 0 0 6px var(--glow); }
 
 /* ── Boutons : blocs en relief qui s'enfoncent au clic ── */
 .btn, .chip, .icon-btn, .avatar, .select, .filter select, .tag-toggle, .field select, .resume-card .play {
-  font-family: var(--pixel); font-size: 9px !important; text-transform: uppercase; letter-spacing: 0;
+  font-family: var(--pixel); font-size: 9px !important; text-transform: none; letter-spacing: 0;
 }
 .btn-primary, .btn-light, .cover .quick, .chip.on {
   background: var(--btn-primary) !important; color: var(--on-accent) !important; text-shadow: none;
@@ -67,21 +67,21 @@ body { text-shadow: 0 0 6px var(--glow); }
 .btn-primary:hover, .btn-light:hover, .cover .quick:hover { background: var(--btn-primary-hover) !important; }
 :is(.btn, .chip, .icon-btn, .avatar, .tag-toggle, .cover .quick):active { transform: translateY(var(--u)) !important; box-shadow: var(--pxb), var(--relief-in) !important; }
 .segmented, .seg-chips { gap: 8px !important; padding: var(--u) !important; }
-.segmented button, .seg-chips button { font-family: var(--pixel); font-size: 9px; text-transform: uppercase; }
+.segmented button, .seg-chips button { font-family: var(--pixel); font-size: 9px; text-transform: none; }
 .segmented button.active, .seg-chips button.on { background: var(--accent) !important; color: var(--on-accent) !important; box-shadow: var(--relief) !important; text-shadow: none; }
 .search { box-shadow: var(--pxb) !important; }
 
 /* ── Jaquettes : cartouches encadrées, curseur ▶ sur le jeu survolé ── */
 [data-part="cover"] { box-shadow: var(--pxb) !important; image-rendering: pixelated; }
 [data-part="game-card"]:hover [data-part="cover"] { transform: translateY(calc(var(--u) * -2)); box-shadow: 0 calc(var(--u) * -1) 0 0 var(--hot), 0 var(--u) 0 0 var(--hot), calc(var(--u) * -1) 0 0 0 var(--hot), var(--u) 0 0 0 var(--hot), 0 calc(var(--u) * 4) 0 0 rgb(0 0 0 / 0.4) !important; }
-[data-part="game-card"] .t { font-family: var(--pixel); font-size: 9px; line-height: 1.7; text-transform: uppercase; margin-top: 4px; }
+[data-part="game-card"] .t { font-family: var(--pixel); font-size: 9px; line-height: 1.7; text-transform: none; margin-top: 4px; }
 :root.theme-opt-cursor [data-part="game-card"]:is(:hover, :focus-visible) .t::before { content: "▶ "; color: var(--hot); animation: retro-blink 0.8s steps(1) infinite; }
 [data-part="tile"], [data-part="resume-card"] { box-shadow: var(--pxb) !important; }
 :is([data-part="cover"], [data-part="tile"], .thumb, .spotlight, .game-hero) :is(img, video) { filter: var(--art-filter); }
 .spotlight .logo, .game-hero .logo { filter: var(--art-filter) drop-shadow(var(--u) var(--u) 0 var(--px-shadow)); }
 
 /* Bannières : texte avec ombre dure, accroche qui clignote */
-.spotlight .kicker, .game-hero .kicker { font-family: var(--pixel); font-size: 9px; text-transform: uppercase; }
+.spotlight .kicker, .game-hero .kicker { font-family: var(--pixel); font-size: 9px; text-transform: none; }
 .spotlight .kicker .lamp, .game-hero .kicker .lamp { animation: retro-blink 1s steps(1) infinite; }
 .spotlight p { text-shadow: var(--u) var(--u) 0 var(--px-shadow); }
 

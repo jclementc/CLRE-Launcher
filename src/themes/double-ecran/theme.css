@@ -2,11 +2,11 @@
    La fenêtre devient la coque : la barre latérale et le contenu sont deux écrans encadrés de noir,
    reliés par une charnière. Fond quadrillé, boutons blancs arrondis, sélection en couleur épaisse,
    jeux présentés en cartouches. Aucune image ni logo repris d'une console : tout est en CSS. */
-@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&family=Nunito:wght@400..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Jersey+15&family=Nunito:wght@400..800&display=swap');
 
 :root {
   --sans: 'Nunito', 'Segoe UI', sans-serif;
-  --pixel: 'Pixelify Sans', 'Nunito', sans-serif;
+  --pixel: 'Jersey 15', 'Nunito', sans-serif;
   --screen: #f7f8f9;
   --grid-line: rgb(0 0 0 / 0.05);
   --bezel: #1b1c1f;
@@ -25,8 +25,8 @@
   --control: #dfe2e6;
   --control-strong: #ffffff;
   --text: #24292f;
-  --text-2: #5d6670;
-  --muted: #8a929b;
+  --text-2: #565f69;
+  --muted: #636a72;
   --on-accent: #ffffff;
   --on-text: #ffffff;
   --knob: #ffffff;
@@ -45,7 +45,7 @@
   --key-edge-press: inset 0 0 0 1.5px #aab1b9, inset 0 2px 3px rgb(0 0 0 / 0.12);
   --well: #ffffff;
   --well-edge: inset 0 0 0 1.5px #c6cbd1;
-  --btn-primary: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.85) 0%, var(--accent) 100%);
+  --btn-primary: linear-gradient(180deg, color-mix(in srgb, var(--accent), white 6%) 0%, var(--accent) 100%);
   --btn-primary-hover: var(--accent);
   --btn-primary-press: var(--accent);
   --btn-primary-edge: rgb(255 255 255 / 0.5);
@@ -79,7 +79,7 @@ html, body { background: var(--screen); }
 :root.theme-opt-screens [data-part="spotlight"], :root.theme-opt-screens .spotlight-frame { border-radius: 0; }
 
 /* ── Titres et libellés en police pixel ── */
-h1, h2.section, .nav-title, .nav-sec-toggle, [data-part="brand"] .wordmark, .segmented button, .group-title { font-family: var(--pixel); letter-spacing: 0; }
+h1, h2.section, .nav-title, .nav-sec-toggle, [data-part="brand"] .wordmark, .segmented button, .group-title { font-family: var(--pixel); font-size-adjust: 0.5; font-synthesis: none; letter-spacing: 0; }
 h1, h2.section { font-weight: 600; color: var(--text); }
 h2.section { font-size: 24px; }
 
@@ -97,7 +97,7 @@ h2.section { font-size: 24px; }
 @keyframes ds-pulse { 50% { box-shadow: inset 0 0 0 1.5px #c6cbd1, 0 0 0 3px var(--accent), 0 0 0 7px rgb(var(--accent-rgb) / 0.1); } }
 @media (prefers-reduced-motion: reduce) { [data-part="sidebar"] .nav-item.active { animation: none; } }
 [data-part="week-card"] { margin: 10px 4px 4px; border-top: 0; border-radius: 8px; background: #fff; box-shadow: var(--key-edge); padding: 10px 12px; }
-[data-part="week-card"] .v { font-family: var(--pixel); color: var(--accent); }
+[data-part="week-card"] .v { font-family: var(--pixel); font-size-adjust: 0.5; font-synthesis: none; color: var(--accent); }
 
 /* ── Barre du haut : bande d'état grise avec un filet de couleur ── */
 [data-part="topbar"], [data-part="topbar"].material { border-bottom: 2px solid var(--accent) !important; }
@@ -113,7 +113,8 @@ h2.section { font-size: 24px; }
 :is(.btn-glass, .btn-ghost, .icon-btn, .avatar, .chip:not(.on), .select, .filter select, .tag-toggle):hover { box-shadow: inset 0 0 0 1.5px var(--accent) !important; }
 .btn-primary, .btn-light, .cover .quick { color: #fff !important; text-shadow: 0 1px 0 rgb(0 0 0 / 0.25); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 0 0 1.5px rgb(0 0 0 / 0.18), 0 2px 4px rgb(0 0 0 / 0.15) !important; }
 .chip.on, .tag-toggle.on { background: var(--accent) !important; color: #fff !important; }
-.btn-glass, .btn-running { background: var(--key) !important; color: var(--text) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* Dans les bannières, --text devient blanc : ces boutons blancs gardent leur encre foncée */
+.btn-glass, .btn-running { background: var(--key) !important; color: #24292f !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* ── Jeux en cartouches (option) : coque grise, encoche, rainures ── */
 :root.theme-opt-carts [data-part="cover"] {
@@ -151,3 +152,18 @@ h2.section { font-size: 24px; }
 :is(.row-switch, .home-toggles) input[type="checkbox"] { background: #cfd4da; }
 select option { background: #fff; color: var(--text); }
 ::-webkit-scrollbar-thumb { background-color: rgb(0 0 0 / 0.2); }
+
+/* Petite fenêtre : coque et charnière plus fines, la barre du haut tient sur une ligne */
+@media (max-width: 1100px) {
+  :root.theme-opt-screens [data-part="app"] { padding: 16px 16px 18px; column-gap: 26px; background: none; }
+  [data-part="topbar"] { gap: 8px; }
+  [data-part="topbar"] .search { width: 190px; }
+  .segmented button { padding-left: 10px; padding-right: 10px; }
+}
+
+/* Barre latérale : seules les sections défilent, la carte du temps de jeu reste entière dessous */
+[data-part="sidebar"] > :not([data-part="nav-collections"]) { flex: none; }
+[data-part="nav-collections"] { flex: 1 1 auto; min-height: 120px; overflow: hidden auto; }
+[data-part="nav-collections"]::-webkit-scrollbar { width: 4px; background: transparent; }
+[data-part="nav-collections"]::-webkit-scrollbar-thumb { border: 0 !important; }
+[data-part="week-card"] { position: relative; bottom: auto; }

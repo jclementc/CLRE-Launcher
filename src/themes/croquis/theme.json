@@ -6,6 +6,7 @@
   "apiVersion": 1,
   "description": "Illustration au trait : papier crème, contours noirs épais, boutons pilule noirs, cercles d'icônes et petites étoiles scintillantes.",
   "colorScheme": "light",
+  "schemeColorSchemes": { "Nuit": "dark" },
   "schemes": {
     "Papier": {
       "--paper": "#f8f5ef", "--paper-rgb": "248 245 239", "--paper-2": "#efebe2",

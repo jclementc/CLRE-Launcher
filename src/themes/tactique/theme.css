@@ -87,10 +87,10 @@ h2.section::before { content: ""; width: 10px; height: 10px; flex: none; backgro
 [data-part="sidebar"] .nav-item.active::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; background: var(--accent); }
 [data-part="sidebar"] .nav-item.active svg { color: var(--accent); }
 [data-part="sidebar"] .count { font-family: var(--cond); font-size: 13px; }
-[data-part="nav-collections"] .nav-sec-toggle { font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: 0.12em; }
+[data-part="nav-collections"] .nav-sec-toggle { font-size: 13px; font-weight: 700; color: var(--accent-ink, var(--accent)); letter-spacing: 0.12em; }
 [data-part="week-card"] { border-top: 1px solid var(--line); }
 [data-part="week-card"] .v { font-family: var(--cond); font-weight: 800; font-size: 34px; color: var(--cream); }
-[data-part="week-card"] .k { font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); }
+[data-part="week-card"] .k { font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent-ink, var(--accent)); }
 
 /* ── Barre du haut : onglets soulignés, pas de pastille ── */
 [data-part="topbar"].material { border-bottom-color: var(--line); }
@@ -126,7 +126,7 @@ h2.section::before { content: ""; width: 10px; height: 10px; flex: none; backgro
 
 /* ── Bannières : gros titre, filet d'accent, repères dans les coins ── */
 .spotlight .body::before, .game-hero .title::before { content: ""; display: block; width: 64px; height: 4px; background: var(--accent); margin-bottom: 6px; }
-.spotlight .kicker, .game-hero .kicker { font-weight: 700; letter-spacing: 0.2em; color: var(--accent); }
+.spotlight .kicker, .game-hero .kicker { font-weight: 700; letter-spacing: 0.2em; color: color-mix(in srgb, var(--accent), white 40%); }
 .spotlight p { font-size: 17px; }
 
 /* ── Fenêtres, menus, notifications ── */

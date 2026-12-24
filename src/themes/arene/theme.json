@@ -8,8 +8,8 @@
   "colorScheme": "dark",
   "schemes": {
     "Rouge": {
-      "--accent": "#fa1e4e",
-      "--accent-rgb": "250 30 78",
+      "--accent": "#e0173f",
+      "--accent-rgb": "224 23 63",
       "--on-accent": "#ffffff",
       "--wave-a": "#c3123a",
       "--wave-b": "#5e0a1d"
@@ -17,7 +17,7 @@
     "Violet": {
       "--accent": "#a970ff",
       "--accent-rgb": "169 112 255",
-      "--on-accent": "#ffffff",
+      "--on-accent": "#12061f",
       "--wave-a": "#7a3fe0",
       "--wave-b": "#33185f"
     },

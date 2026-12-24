@@ -103,7 +103,7 @@ h2.section { font-weight: 500; letter-spacing: -0.01em; font-size: 18px; }
   box-shadow: -3px -3px 6px var(--hi), 3px 3px 8px var(--lo), inset 1px 1px 0 rgb(255 255 255 / 0.25) !important;
 }
 .btn-primary:active, .btn-light:active { box-shadow: inset 3px 3px 6px rgb(0 0 0 / 0.25) !important; }
-.chip.on, .tag-toggle.on { box-shadow: var(--in) !important; color: var(--accent) !important; }
+.chip.on, .tag-toggle.on { box-shadow: var(--in) !important; color: var(--accent-text) !important; }
 .btn-glass, .btn-running { background: var(--base) !important; color: var(--ink) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .filter-more-btn b { background: var(--accent); color: var(--on-accent); }
 

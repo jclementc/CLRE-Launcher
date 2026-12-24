@@ -13,13 +13,14 @@
       "--hi": "rgb(255 255 255 / 0.85)",
       "--lo": "rgb(163 158 148 / 0.55)",
       "--ink": "#2b2a28",
-      "--ink-2": "#6e6b65",
-      "--ink-3": "#9b978f",
-      "--accent": "#e8641b",
-      "--accent-rgb": "232 100 27",
+      "--ink-2": "#5b5954",
+      "--ink-3": "#676460",
+      "--accent": "#c25013",
+      "--accent-rgb": "194 80 19",
       "--on-accent": "#ffffff",
       "--positive": "#4f8a3a",
-      "--fg-rgb": "43 42 40"
+      "--fg-rgb": "43 42 40",
+      "--accent-text": "#a5430c"
     },
     "Gris clair": {
       "--base": "#dcdddd",
@@ -27,13 +28,14 @@
       "--hi": "rgb(255 255 255 / 0.8)",
       "--lo": "rgb(150 152 154 / 0.55)",
       "--ink": "#232425",
-      "--ink-2": "#616466",
-      "--ink-3": "#909396",
-      "--accent": "#e8641b",
-      "--accent-rgb": "232 100 27",
+      "--ink-2": "#515456",
+      "--ink-3": "#5e6062",
+      "--accent": "#c25013",
+      "--accent-rgb": "194 80 19",
       "--on-accent": "#ffffff",
       "--positive": "#4f8a3a",
-      "--fg-rgb": "43 42 40"
+      "--fg-rgb": "43 42 40",
+      "--accent-text": "#9c3f0b"
     },
     "Anthracite": {
       "--base": "#2c2d2f",
@@ -41,13 +43,14 @@
       "--hi": "rgb(255 255 255 / 0.06)",
       "--lo": "rgb(0 0 0 / 0.55)",
       "--ink": "#e6e4df",
-      "--ink-2": "#a7a49e",
-      "--ink-3": "#76736e",
+      "--ink-2": "#b0ada7",
+      "--ink-3": "#979591",
       "--accent": "#f07a2f",
       "--accent-rgb": "240 122 47",
       "--on-accent": "#1a1a1a",
       "--positive": "#7cba5e",
-      "--fg-rgb": "230 228 223"
+      "--fg-rgb": "230 228 223",
+      "--accent-text": "#f07a2f"
     },
     "Vert sauge": {
       "--base": "#e4e6df",
@@ -55,13 +58,14 @@
       "--hi": "rgb(255 255 255 / 0.85)",
       "--lo": "rgb(150 156 140 / 0.55)",
       "--ink": "#2a2d27",
-      "--ink-2": "#666b60",
-      "--ink-3": "#949889",
+      "--ink-2": "#565a51",
+      "--ink-3": "#62655b",
       "--accent": "#3e7d5a",
       "--accent-rgb": "62 125 90",
       "--on-accent": "#ffffff",
       "--positive": "#3e7d5a",
-      "--fg-rgb": "43 42 40"
+      "--fg-rgb": "43 42 40",
+      "--accent-text": "#34684b"
     }
   },
   "schemeColorSchemes": {
