@@ -6,6 +6,7 @@
   "apiVersion": 1,
   "description": "Illustration au trait : papier crème, contours noirs épais, boutons pilule noirs, cercles d'icônes et petites étoiles scintillantes.",
   "colorScheme": "light",
+  "schemeColorSchemes": { "Nuit": "dark" },
   "schemes": {
     "Papier": {
       "--paper": "#f8f5ef", "--paper-rgb": "248 245 239", "--paper-2": "#efebe2",
@@ -31,5 +32,13 @@
   "options": [
     { "id": "sparkles", "type": "toggle", "label": "Étoiles scintillantes", "default": true },
     { "id": "ink-covers", "type": "toggle", "label": "Jaquettes en noir et blanc (couleur au survol)", "default": false }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Sketch",
+      "description": "Line illustration: cream paper, thick black outlines, black pill buttons, icon circles and small twinkling stars.",
+      "options": { "sparkles": "Twinkling stars", "ink-covers": "Black and white covers (color on hover)" },
+      "schemes": { "Papier": "Paper", "Nuit": "Night", "Menthe": "Mint", "Pêche": "Peach" }
+    }
+  }
 }

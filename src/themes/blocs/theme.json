@@ -18,8 +18,8 @@
       "--stone": "#3c4459",
       "--stone-hi": "#5a6582",
       "--stone-lo": "#242a3a",
-      "--accent": "#4fa83d",
-      "--accent-rgb": "79 168 61",
+      "--accent": "#36792a",
+      "--accent-rgb": "54 121 42",
       "--accent-hi": "#7cd062",
       "--accent-lo": "#2c6b21",
       "--on-accent": "#ffffff",
@@ -36,8 +36,8 @@
       "--stone": "#475468",
       "--stone-hi": "#68778d",
       "--stone-lo": "#2b3443",
-      "--accent": "#3f9ad6",
-      "--accent-rgb": "63 154 214",
+      "--accent": "#2873a6",
+      "--accent-rgb": "40 115 166",
       "--accent-hi": "#74c0f0",
       "--accent-lo": "#1f5e8a",
       "--on-accent": "#ffffff",
@@ -58,7 +58,7 @@
       "--accent-rgb": "224 145 44",
       "--accent-hi": "#f5b95c",
       "--accent-lo": "#93561a",
-      "--on-accent": "#ffffff",
+      "--on-accent": "#1d1206",
       "--cloud": "0.7"
     },
     "Grotte": {
@@ -72,8 +72,8 @@
       "--stone": "#34304a",
       "--stone-hi": "#4c4769",
       "--stone-lo": "#1c192a",
-      "--accent": "#9b6bf0",
-      "--accent-rgb": "155 107 240",
+      "--accent": "#7c50d4",
+      "--accent-rgb": "124 80 212",
       "--accent-hi": "#c39cff",
       "--accent-lo": "#5b35a3",
       "--on-accent": "#ffffff",
@@ -93,5 +93,13 @@
       "label": "Police pixel pour les menus",
       "default": true
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Blocks",
+      "description": "Block sandbox: flat sky, pixel clouds and hills, raised stone panels, block buttons that press in and a pixel font.",
+      "options": { "landscape": "Block landscape in the background", "pixelfont": "Pixel font for menus" },
+      "schemes": { "Prairie": "Meadow", "Neige": "Snow", "Désert": "Desert", "Grotte": "Cave" }
+    }
+  }
 }

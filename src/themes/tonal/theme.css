@@ -28,7 +28,7 @@
   --control-strong: var(--md-secondary-container);
   --text: var(--md-on-surface);
   --text-2: var(--md-on-surface-variant);
-  --muted: var(--md-outline);
+  --muted: var(--md-on-surface-variant);
   --accent: var(--md-primary);
   --on-accent: var(--md-on-primary);
   --on-text: var(--md-on-primary);
@@ -102,12 +102,12 @@ h2.section { font-size: 22px; line-height: 28px; font-weight: 500; letter-spacin
 :root.theme-opt-rail [data-part="sidebar"] { padding: 40px 4px 12px !important; border-radius: 0; }
 :root.theme-opt-rail [data-part="sidebar"] :is(.wordmark, .count, .nav-sec-head, .nav-hint, [data-part="week-card"], .nav-item.small, .nav-title) { display: none !important; }
 :root.theme-opt-rail [data-part="brand"] { justify-content: center; padding: 0; }
-:root.theme-opt-rail [data-part="sidebar"] .nav-item { height: 64px; flex-direction: column; justify-content: center; gap: 4px; padding: 0; border-radius: 0; background: transparent !important; font-size: 11px; }
+:root.theme-opt-rail [data-part="sidebar"] .nav-item { height: 72px; flex-direction: column; justify-content: center; gap: 4px; padding: 0; border-radius: 0; background: transparent !important; font-size: 11px; }
 :root.theme-opt-rail [data-part="sidebar"] .nav-item::after { display: none; }
 :root.theme-opt-rail [data-part="sidebar"] .nav-item svg { width: 56px; height: 32px; padding: 4px 16px; border-radius: 999px; box-sizing: border-box; transition: background 200ms var(--spring); }
 :root.theme-opt-rail [data-part="sidebar"] .nav-item:hover svg { background: rgb(var(--md-on-surface-rgb) / var(--st-hover)); }
 :root.theme-opt-rail [data-part="sidebar"] .nav-item.active svg { background: var(--md-secondary-container); }
-:root.theme-opt-rail [data-part="sidebar"] .nav-item .label { display: block !important; width: 100%; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+:root.theme-opt-rail [data-part="sidebar"] .nav-item .label { display: block !important; width: 100%; padding: 0 4px; white-space: normal; line-height: 1.15; text-align: center; }
 :root.theme-opt-rail [data-part="sidebar"] .nav-item.active { color: var(--md-on-surface); }
 :root.theme-opt-rail [data-part="sidebar"] .nav-sec-body { max-height: none !important; }
 
@@ -183,3 +183,10 @@ select option { background: var(--md-surface-container); color: var(--md-on-surf
 /* Texte posé sur les images des bannières : toujours clair */
 :is(.spotlight, .game-hero) :is(.kicker, .meta-row, .meta-row span, p) { color: #ffffff !important; text-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
 .game-hero .back { background: rgb(0 0 0 / 0.35) !important; color: #ffffff !important; box-shadow: none !important; border-radius: 999px !important; }
+
+/* Barre latérale : seules les sections défilent, la carte du temps de jeu reste entière dessous */
+[data-part="sidebar"] > :not([data-part="nav-collections"]) { flex: none; }
+[data-part="nav-collections"] { flex: 1 1 auto; min-height: 120px; overflow: hidden auto; }
+[data-part="nav-collections"]::-webkit-scrollbar { width: 4px; background: transparent; }
+[data-part="nav-collections"]::-webkit-scrollbar-thumb { border: 0 !important; }
+[data-part="week-card"] { position: relative; bottom: auto; }

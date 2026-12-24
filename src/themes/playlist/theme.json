@@ -1,0 +1,28 @@
+{
+  "id": "playlist",
+  "name": "Playlist",
+  "author": "CLRE",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Ta bibliothèque façon lecteur de musique : panneaux noirs arrondis, grands titres, bouton lecture rond sur les jaquettes et barre de lecture en bas.",
+  "colorScheme": "dark",
+  "schemes": {
+    "Vert": { "--accent": "#1ed760", "--accent-rgb": "30 215 96", "--tint-rgb": "24 110 58" },
+    "Bleu": { "--accent": "#5bb8ff", "--accent-rgb": "91 184 255", "--tint-rgb": "26 84 138" },
+    "Violet": { "--accent": "#b69cff", "--accent-rgb": "182 156 255", "--tint-rgb": "82 56 158" },
+    "Rose": { "--accent": "#ff7ab8", "--accent-rgb": "255 122 184", "--tint-rgb": "140 38 88" },
+    "Orange": { "--accent": "#ff9d57", "--accent-rgb": "255 157 87", "--tint-rgb": "140 66 20" }
+  },
+  "options": [
+    { "id": "player", "type": "toggle", "label": "Barre de lecture en bas", "default": true },
+    { "id": "tint", "type": "toggle", "label": "Couleur en haut des pages", "default": true }
+  ],
+  "translations": {
+    "en": {
+      "name": "Playlist",
+      "description": "Your library like a music player: rounded black panels, big titles, a round play button on covers and a now-playing bar at the bottom.",
+      "options": { "player": "Now-playing bar at the bottom", "tint": "Color at the top of pages" },
+      "schemes": { "Vert": "Green", "Bleu": "Blue", "Violet": "Purple", "Rose": "Pink", "Orange": "Orange" }
+    }
+  }
+}

@@ -56,5 +56,13 @@
     { "id": "noise", "type": "toggle", "label": "Neige et bande de défilement", "default": true },
     { "id": "osd", "type": "toggle", "label": "Affichage LECTURE ▶ et compteur", "default": true },
     { "id": "worn", "type": "toggle", "label": "Images délavées comme une vieille bande", "default": true }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Cassette",
+      "description": "80s-90s VCR: white on-screen text with colored shadow, bleeding colors, static band, PLAY ▶ display and counter.",
+      "options": { "noise": "Static and scrolling band", "osd": "PLAY ▶ display and counter", "worn": "Washed-out picture like an old tape" },
+      "schemes": { "Bleu écran": "Blue screen", "Bleu total": "Full blue", "Néon 80": "Neon 80", "Sépia usé": "Worn sepia" }
+    }
+  }
 }

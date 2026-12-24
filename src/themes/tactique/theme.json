@@ -6,6 +6,7 @@
   "apiVersion": 1,
   "description": "Interface de jeu de tir tactique : bleu nuit et crème, accent rouge vif, coins coupés, capitales condensées.",
   "colorScheme": "dark",
+  "schemeColorSchemes": { "Craie": "light" },
   "schemes": {
     "Nuit": {
       "--base": "#0f1923",
@@ -26,10 +27,11 @@
       "--panel-2": "#d6d0c5",
       "--cream": "#0f1923",
       "--cream-rgb": "15 25 35",
-      "--dim": "#5a6570",
+      "--dim": "#4d5862",
       "--accent": "#ff4655",
       "--accent-rgb": "255 70 85",
-      "--hero-text-rgb": "15 25 35"
+      "--hero-text-rgb": "15 25 35",
+      "--accent-ink": "#b8303d"
     },
     "Sarcelle": {
       "--base": "#0c1a1f",
@@ -59,5 +61,13 @@
   "options": [
     { "id": "cut", "type": "toggle", "label": "Coins coupés", "default": true },
     { "id": "stripes", "type": "toggle", "label": "Rayures et formes en fond", "default": true }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Tactical",
+      "description": "Tactical shooter interface: midnight blue and cream, bright red accent, cut corners, condensed capitals.",
+      "options": { "cut": "Cut corners", "stripes": "Stripes and shapes in the background" },
+      "schemes": { "Nuit": "Night", "Craie": "Chalk", "Sarcelle": "Teal", "Or": "Gold" }
+    }
+  }
 }

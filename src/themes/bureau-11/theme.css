@@ -151,3 +151,6 @@ select option { background: var(--w-solid); color: var(--w-text); }
 ::-webkit-scrollbar { width: 12px; background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgb(var(--w-fg-rgb) / 0.35) !important; border: 5px solid transparent !important; background-clip: padding-box !important; border-radius: 6px; }
 ::-webkit-scrollbar-thumb:hover { border-width: 3px !important; }
+
+/* Petite ligne au-dessus du titre : une ombre la détache des images claires */
+.spotlight .kicker, .game-hero .kicker { text-shadow: 0 1px 3px rgb(0 0 0 / 0.7); }

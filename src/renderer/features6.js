@@ -9,35 +9,36 @@ api.onPartiesChanged(() => { delete state.cache.parties; render({ quiet: true })
 const refreshParties = () => { delete state.cache.parties; render({ quiet: true }); };
 
 const MULTI = /multijoueur|coop|en ligne|jcj|massivement|battle royale/i;
-const isMulti = (g) => MULTI.test((g.tags || []).map((t) => tagName(t)).join(' '));
+const isMulti = (g) => MULTI.test((g.tags || []).map((t) => tagKey(t)).join(' '));
 const pad2 = (n) => String(n).padStart(2, '0');
+// « 21h30 » en français, « 21:30 » ou « 9:30 PM » en anglais selon Windows
+const clock = (d) => (getLang() === 'fr' ? `${d.getHours()}h${d.getMinutes() ? pad2(d.getMinutes()) : ''}` : d.toLocaleTimeString(getLocale(), { hour: 'numeric', minute: '2-digit' }));
 function whenText(t) {
   const d = new Date(t);
   const now = new Date();
   const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diffD = Math.round((day(d) - day(now)) / 86400000);
-  const h = `${d.getHours()}h${d.getMinutes() ? pad2(d.getMinutes()) : ''}`;
-  const label = diffD === 0 ? 'Ce soir' : diffD === 1 ? 'Demain' : diffD > 1 && diffD < 7 ? d.toLocaleDateString('fr-FR', { weekday: 'long' }).replace(/^./, (c) => c.toUpperCase()) : d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-  return `${diffD === 0 && d.getHours() < 18 ? 'Aujourd’hui' : label} à ${h}`;
+  const label = diffD === 0 ? tr('moment.evening') : diffD === 1 ? tr('party.tomorrow') : diffD > 1 && diffD < 7 ? capital(weekday(d.getDay())) : fmtDay(d, { weekday: 'short', day: 'numeric', month: 'short' });
+  return tr('party.at', { day: diffD === 0 && d.getHours() < 18 ? tr('time.today') : label, time: clock(d) });
 }
 function countdown(t) {
   const ms = t - Date.now();
-  if (ms <= 0) return ms > -3 * 3600000 ? 'En cours' : 'Terminée';
+  if (ms <= 0) return ms > -3 * 3600000 ? tr('common.running') : tr('party.over');
   const m = Math.round(ms / 60000);
-  if (m < 60) return `dans ${m} min`;
+  if (m < 60) return tr('party.inMin', { n: m });
   const h = Math.round(m / 60);
-  if (h < 48) return `dans ${h}h`;
-  return `dans ${Math.round(h / 24)} jours`;
+  if (h < 48) return tr('party.inH', { n: h });
+  return tr('party.inDays', { n: Math.round(h / 24) });
 }
 function inviteText(ev) {
   const g = byId(ev.key);
   const d = new Date(ev.time);
-  const date = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = fmtDay(d, { weekday: 'long', day: 'numeric', month: 'long' });
   const appid = g && (g.store === 'steam' ? g.appid : g.steamAppId);
-  return `Soirée ${ev.name} ${date} à ${d.getHours()}h${d.getMinutes() ? pad2(d.getMinutes()) : ''}. Tu viens ?${ev.note ? `\n${ev.note}` : ''}${appid ? `\nhttps://store.steampowered.com/app/${appid}` : ''}`;
+  return `${tr('party.invite', { name: ev.name, date, time: clock(d) })}${ev.note ? `\n${ev.note}` : ''}${appid ? `\nhttps://store.steampowered.com/app/${appid}` : ''}`;
 }
 async function copyInvite(ev) {
-  try { await navigator.clipboard.writeText(inviteText(ev)); toast('Invitation copiée · colle-la sur Discord ou Steam'); } catch { toast('Impossible de copier l’invitation'); }
+  try { await navigator.clipboard.writeText(inviteText(ev)); toast(tr('party.copied')); } catch { toast(tr('party.copyFailed')); }
 }
 
 function partyCard(ev, big) {
@@ -50,28 +51,28 @@ function partyCard(ev, big) {
     <div class="pc-body">
       <span class="pc-when">${live ? '<span class="lamp live"></span>' : ''}${esc(whenText(ev.time))} · ${esc(countdown(ev.time))}</span>
       <h3>${esc(ev.name)}</h3>
-      ${friends.length ? `<div class="pc-friends">${friends.slice(0, 6).map((f) => (f.avatar ? `<img src="${esc(f.avatar)}" alt="" title="${esc(f.name)}">` : `<span title="${esc(f.name)}">${esc(f.name.slice(0, 1).toUpperCase())}</span>`)).join('')}<em>${esc(friends.map((f) => f.name).slice(0, 3).join(', '))}${friends.length > 3 ? ` et ${friends.length - 3} autre${friends.length > 4 ? 's' : ''}` : ''}</em></div>` : '<div class="pc-friends"><em>Invite tes amis avec l’invitation à copier</em></div>'}
+      ${friends.length ? `<div class="pc-friends">${friends.slice(0, 6).map((f) => (f.avatar ? `<img src="${esc(f.avatar)}" alt="" title="${esc(f.name)}">` : `<span title="${esc(f.name)}">${esc(f.name.slice(0, 1).toUpperCase())}</span>`)).join('')}<em>${esc(friends.map((f) => f.name).slice(0, 3).join(', '))}${friends.length > 3 ? ` ${tr('party.others', { n: friends.length - 3 })}` : ''}</em></div>` : `<div class="pc-friends"><em>${tr('party.inviteHint')}</em></div>`}
       ${ev.note ? `<p class="pc-note">${esc(ev.note)}</p>` : ''}
       <div class="actions">
-        ${g && g.installed ? `<button type="button" class="btn ${live ? 'btn-primary' : 'btn-glass'}" data-act="play" data-id="${esc(g.key)}">${ICONS.play}Jouer</button>` : g ? `<button type="button" class="btn btn-glass" data-act="install" data-id="${esc(g.key)}">${ICONS.download}Installer</button>` : ''}
-        <button type="button" class="btn btn-glass" data-party-copy="${esc(ev.id)}">Copier l’invitation</button>
-        <button type="button" class="btn btn-glass btn-sq" data-party-edit="${esc(ev.id)}" aria-label="Modifier" title="Modifier"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
-        <button type="button" class="btn btn-glass btn-sq" data-party-del="${esc(ev.id)}" aria-label="Supprimer" title="Supprimer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
+        ${g && g.installed ? `<button type="button" class="btn ${live ? 'btn-primary' : 'btn-glass'}" data-act="play" data-id="${esc(g.key)}">${ICONS.play}${tr('common.play')}</button>` : g ? `<button type="button" class="btn btn-glass" data-act="install" data-id="${esc(g.key)}">${ICONS.download}${tr('common.install')}</button>` : ''}
+        <button type="button" class="btn btn-glass" data-party-copy="${esc(ev.id)}">${tr('party.copy')}</button>
+        <button type="button" class="btn btn-glass btn-sq" data-party-edit="${esc(ev.id)}" aria-label="${tr('party.edit')}" title="${tr('party.edit')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        <button type="button" class="btn btn-glass btn-sq" data-party-del="${esc(ev.id)}" aria-label="${tr('party.delete')}" title="${tr('party.delete')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
       </div>
     </div></article>`;
 }
 
 VIEWS.party = () => {
   const list = partyList();
-  const head = `<div class="toolbar"><div class="stack-6"><h1>Soirées jeu</h1><span class="sub">Planifie une partie avec tes amis : rappel avant, invitation à copier</span></div><button type="button" class="btn btn-primary" data-act="party-plan">${ICONS.plus || ''}Planifier une soirée</button></div>`;
+  const head = `<div class="toolbar"><div class="stack-6"><h1>${tr('party.title')}</h1><span class="sub">${tr('party.sub')}</span></div><button type="button" class="btn btn-primary" data-act="party-plan">${ICONS.plus || ''}${tr('party.plan')}</button></div>`;
   if (list === 'loading') return head + loading();
   const now = Date.now();
   const next = list.filter((e) => e.time > now - 3 * 3600000);
   if (!next.length) {
     const ideas = games().filter((g) => g.installed && isMulti(g)).sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0)).slice(0, 6);
-    return head + `<div class="party-empty"><div class="pe-ic">${ICONS.party}</div><h2>Aucune soirée prévue</h2><p>Choisis un jeu, une heure et tes amis. Le launcher te prévient avant et te prépare l’invitation.</p>
-      <button type="button" class="btn btn-primary" data-act="party-plan">Planifier une soirée</button></div>
-      ${ideas.length ? `<section class="stack"><h2 class="section">Des idées, parmi tes jeux multijoueur installés</h2><div class="grid">${ideas.map((g) => `<button type="button" class="card" data-act="party-plan" data-id="${esc(g.key)}"><div class="cover"><img src="${esc(g.art.cover)}" alt="" loading="lazy"></div><span class="t">${esc(g.name)}</span><span class="s">Planifier une soirée</span></button>`).join('')}</div></section>` : ''}`;
+    return head + `<div class="party-empty"><div class="pe-ic">${ICONS.party}</div><h2>${tr('party.none')}</h2><p>${tr('party.noneHint')}</p>
+      <button type="button" class="btn btn-primary" data-act="party-plan">${tr('party.plan')}</button></div>
+      ${ideas.length ? `<section class="stack"><h2 class="section">${tr('party.ideas')}</h2><div class="grid">${ideas.map((g) => `<button type="button" class="card" data-act="party-plan" data-id="${esc(g.key)}"><div class="cover"><img src="${esc(g.art.cover)}" alt="" loading="lazy"></div><span class="t">${esc(g.name)}</span><span class="s">${tr('party.plan')}</span></button>`).join('')}</div></section>` : ''}`;
   }
   return head + `<div class="party-list">${next.map((e, i) => partyCard(e, i === 0)).join('')}</div>`;
 };
@@ -88,26 +89,26 @@ async function openPlanner(key, editId) {
   const hasKey = !!(state.lib && state.lib.hasApiKey);
   const chosen = new Map((ev ? ev.friends : []).map((f) => [f.id || f.name, f]));
   modal(`<div class="planner">
-    <h2>${ev ? 'Modifier la soirée' : 'Planifier une soirée jeu'}</h2>
-    <label class="field">Jeu<input name="game" list="pl-games" value="${esc(g0 ? g0.name : (ev ? ev.name : ''))}" placeholder="Choisis un jeu de ta bibliothèque" required autocomplete="off"></label>
-    <datalist id="pl-games">${all.map((g) => `<option value="${esc(g.name)}">${isMulti(g) ? 'Multijoueur' : ''}</option>`).join('')}</datalist>
-    <div class="pl-row"><label class="field">Jour<input type="date" name="date" value="${dateVal}" required></label><label class="field">Heure<input type="time" name="time" value="${timeVal}" required></label>
-      <label class="field">Rappel<select name="remind">${[[0, 'Aucun'], [10, '10 min avant'], [15, '15 min avant'], [30, '30 min avant'], [60, '1 h avant']].map(([v, l]) => `<option value="${v}" ${Number(ev ? ev.remind : 15) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    <div class="field"><span>Avec qui</span>
-      ${hasKey ? '<div class="pl-friends" id="pl-friends"><div class="skeleton" style="height:56px"></div></div>' : `<input name="names" value="${esc((ev ? ev.friends : []).map((f) => f.name).join(', '))}" placeholder="Prénoms séparés par des virgules"><small>Ajoute ta clé Steam Web API dans les réglages pour choisir parmi tes amis Steam et trouver vos jeux en commun</small>`}
+    <h2>${ev ? tr('party.editTitle') : tr('party.planTitle')}</h2>
+    <label class="field">${tr('list.game')}<input name="game" list="pl-games" value="${esc(g0 ? g0.name : (ev ? ev.name : ''))}" placeholder="${tr('party.pickGame')}" required autocomplete="off"></label>
+    <datalist id="pl-games">${all.map((g) => `<option value="${esc(g.name)}">${isMulti(g) ? tr('party.multi') : ''}</option>`).join('')}</datalist>
+    <div class="pl-row"><label class="field">${tr('party.day')}<input type="date" name="date" value="${dateVal}" required></label><label class="field">${tr('party.time')}<input type="time" name="time" value="${timeVal}" required></label>
+      <label class="field">${tr('party.reminder')}<select name="remind">${[[0, tr('party.noReminder')], [10, tr('party.r10')], [15, tr('party.r15')], [30, tr('party.r30')], [60, tr('party.r60')]].map(([v, l]) => `<option value="${v}" ${Number(ev ? ev.remind : 15) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <div class="field"><span>${tr('party.withWho')}</span>
+      ${hasKey ? '<div class="pl-friends" id="pl-friends"><div class="skeleton" style="height:56px"></div></div>' : `<input name="names" value="${esc((ev ? ev.friends : []).map((f) => f.name).join(', '))}" placeholder="${tr('party.names')}"><small>${tr('party.needKey')}</small>`}
     </div>
     ${hasKey ? '<div class="pl-common" id="pl-common"></div>' : ''}
-    <label class="field">Note (facultatif)<input name="note" maxlength="200" value="${esc(ev ? ev.note : '')}" placeholder="Ex. : on finit la campagne, vocal sur Discord"></label>
-    <div class="m-actions"><button type="button" class="btn btn-ghost" data-close>Annuler</button><button type="submit" class="btn btn-primary">${ev ? 'Enregistrer' : 'Planifier'}</button></div></div>`,
+    <label class="field">${tr('party.note')}<input name="note" maxlength="200" value="${esc(ev ? ev.note : '')}" placeholder="${tr('party.noteExample')}"></label>
+    <div class="m-actions"><button type="button" class="btn btn-ghost" data-close>${tr('common.cancel')}</button><button type="submit" class="btn btn-primary">${ev ? tr('common.save') : tr('party.planBtn')}</button></div></div>`,
   async (dlg, form) => {
     dlg.classList.add('planner-dlg');
     dlg.addEventListener('close', () => dlg.classList.remove('planner-dlg'), { once: true });
     if (hasKey) {
       const box = form.querySelector('#pl-friends');
       const common = form.querySelector('#pl-common');
-      if (!friendsCache) friendsCache = await api.friends().catch(() => ({ error: 'Amis indisponibles' }));
+      if (!friendsCache) friendsCache = await api.friends().catch(() => ({ error: tr('friends.unavailable') }));
       const fl = friendsCache && friendsCache.list ? friendsCache.list.slice().sort((a, b) => (b.state > 0) - (a.state > 0) || a.name.localeCompare(b.name)) : [];
-      if (!fl.length) box.innerHTML = `<small>${esc((friendsCache && friendsCache.error) || 'Aucun ami trouvé')}</small>`;
+      if (!fl.length) box.innerHTML = `<small>${esc((friendsCache && friendsCache.error) || tr('party.noFriend'))}</small>`;
       else {
         box.innerHTML = fl.map((f) => `<button type="button" class="pl-friend ${chosen.has(f.id) ? 'on' : ''}" data-fid="${esc(f.id)}"><img src="${esc(f.avatar)}" alt=""><span>${esc(f.name)}</span>${f.state ? '<i class="on"></i>' : ''}</button>`).join('');
         box.onclick = (e) => {
@@ -124,13 +125,13 @@ async function openPlanner(key, editId) {
         const ids = [...chosen.keys()].filter((k) => /^\d{17}$/.test(k));
         if (!ids.length) { common.innerHTML = ''; return; }
         const n = ++seq;
-        common.innerHTML = '<span class="pl-k">Vos jeux en commun</span><div class="skeleton" style="height:40px"></div>';
+        common.innerHTML = `<span class="pl-k">${tr('party.common')}</span><div class="skeleton" style="height:40px"></div>`;
         const r = await api.partyCommon(ids);
         if (n !== seq) return;
         if (!r || r.error) { common.innerHTML = ''; return; }
-        const priv = r.privateIds.length ? `<small>${r.privateIds.length} ami${r.privateIds.length > 1 ? 's ont' : ' a'} une bibliothèque privée : leurs jeux ne sont pas pris en compte</small>` : '';
-        common.innerHTML = `<span class="pl-k">Vos jeux en commun${r.checked > 1 ? ` (avec tous : ${r.games.filter((x) => x.n === r.checked).length})` : ''}</span>
-          ${r.games.length ? `<div class="pl-chips">${r.games.slice(0, 16).map((x) => { const g = byId(x.key); return g ? `<button type="button" class="tag-toggle ${x.n === r.checked ? 'all' : ''}" data-pick="${esc(g.name)}" title="${x.n}/${r.checked} amis l’ont">${esc(g.name)}${x.multi ? ' · multi' : ''}</button>` : ''; }).join('')}</div>` : '<small>Aucun jeu Steam en commun trouvé</small>'}${priv}`;
+        const priv = r.privateIds.length ? `<small>${tr('party.private', { n: r.privateIds.length })}</small>` : '';
+        common.innerHTML = `<span class="pl-k">${tr('party.common')}${r.checked > 1 ? ` ${tr('party.withAll', { n: r.games.filter((x) => x.n === r.checked).length })}` : ''}</span>
+          ${r.games.length ? `<div class="pl-chips">${r.games.slice(0, 16).map((x) => { const g = byId(x.key); return g ? `<button type="button" class="tag-toggle ${x.n === r.checked ? 'all' : ''}" data-pick="${esc(g.name)}" title="${tr('party.haveIt', { n: x.n, total: r.checked })}">${esc(g.name)}${x.multi ? ' · multi' : ''}</button>` : ''; }).join('')}</div>` : `<small>${tr('party.noCommon')}</small>`}${priv}`;
       };
       common.onclick = (e) => { const b = e.target.closest('[data-pick]'); if (b) form.elements.game.value = b.dataset.pick; };
       findCommon();
@@ -149,7 +150,7 @@ async function openPlanner(key, editId) {
       refreshParties();
       if (state.route.view !== 'party') go({ view: 'party' });
       // Annuler une modification remet la soirée d'avant ; annuler une création la supprime
-      toastUndo(`Soirée ${saved.name} ${ev ? 'modifiée' : 'planifiée'} · ${whenText(saved.time).toLowerCase()}`, () => { (ev ? api.partySave(ev) : api.partyRemove(saved.id)).then(refreshParties); });
+      toastUndo(tr(ev ? 'party.edited' : 'party.planned', { name: saved.name, when: midSentence(whenText(saved.time)) }), () => { (ev ? api.partySave(ev) : api.partyRemove(saved.id)).then(refreshParties); });
     };
   });
 }
@@ -172,7 +173,7 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.partyEdit) return openPlanner(ev.key, ev.id);
   await api.partyRemove(ev.id);
   refreshParties();
-  toastUndo(`Soirée ${ev.name} supprimée`, () => api.partySave({ ...ev, id: undefined }).then(refreshParties));
+  toastUndo(tr('party.removed', { name: ev.name }), () => api.partySave({ ...ev, id: undefined }).then(refreshParties));
 }, true);
 
 // La prochaine soirée s'affiche sur l'accueil (dans les 48 h)
@@ -186,7 +187,7 @@ render = function (opts) {
   const next = list.find((e) => e.time > Date.now() - 3 * 3600000 && e.time < Date.now() + 48 * 3600000);
   const hero = document.getElementById('home-hero');
   if (!next || !hero || document.getElementById('home-party')) return;
-  hero.insertAdjacentHTML('afterend', `<section class="stack" id="home-party"><div class="section-head"><h2 class="section">Ta prochaine soirée</h2><button type="button" class="link-btn" data-nav="party">Toutes les soirées</button></div>${partyCard(next, false)}</section>`);
+  hero.insertAdjacentHTML('afterend', `<section class="stack" id="home-party"><div class="section-head"><h2 class="section">${tr('party.nextOne')}</h2><button type="button" class="link-btn" data-nav="party">${tr('party.all')}</button></div>${partyCard(next, false)}</section>`);
 };
 
 // Panneau sur la fiche des jeux multijoueur
@@ -196,5 +197,5 @@ gamePanels = function (g) {
   const html = _gamePanels7(g);
   if (!isMulti(g)) return html;
   const next = (partyList() || []).filter && (partyList() || []).find((e) => e.key === g.key && e.time > Date.now() - 3 * 3600000);
-  return `<section class="panel"><h2>Soirée jeu</h2>${next ? `<p class="small">${esc(whenText(next.time))} · ${esc(countdown(next.time))}</p><div class="actions"><button type="button" class="btn btn-ghost" data-party-copy="${esc(next.id)}">Copier l’invitation</button><button type="button" class="btn btn-ghost" data-nav="party">Voir</button></div>` : `<p class="small">Joue à ${esc(g.name)} avec tes amis : choisis une heure, le launcher te prévient.</p><button type="button" class="btn btn-ghost" data-act="party-plan" data-id="${esc(g.key)}">${ICONS.party}Planifier une soirée</button>`}</section>` + html;
+  return `<section class="panel"><h2>${tr('party.one')}</h2>${next ? `<p class="small">${esc(whenText(next.time))} · ${esc(countdown(next.time))}</p><div class="actions"><button type="button" class="btn btn-ghost" data-party-copy="${esc(next.id)}">${tr('party.copy')}</button><button type="button" class="btn btn-ghost" data-nav="party">${tr('party.see')}</button></div>` : `<p class="small">${tr('party.planHint', { name: esc(g.name) })}</p><button type="button" class="btn btn-ghost" data-act="party-plan" data-id="${esc(g.key)}">${ICONS.party}${tr('party.plan')}</button>`}</section>` + html;
 };

@@ -62,6 +62,7 @@ body { font-size: 13px; }
   content: "Bibliothèque"; position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 0 10px;
   display: flex; align-items: center; font-weight: 700; color: var(--xp-link); background: var(--xp-pane-head);
 }
+:root[lang="en"] [data-part="nav-main"]::before { content: "Library"; }
 [data-part="nav-collections"] .nav-sec + .nav-sec { margin-top: 12px; }
 [data-part="nav-collections"] .nav-sec-head { background: var(--xp-pane-head); padding-right: 6px; }
 [data-part="nav-collections"] .nav-sec-toggle { color: var(--xp-link); font-weight: 700; height: 24px; }
@@ -137,3 +138,18 @@ h2.section { font-weight: 700; letter-spacing: 0; color: #003399; padding-bottom
 [data-part="sidebar"] .nav-item { height: 28px; font-size: 13px; }
 [data-part="sidebar"] .nav-item:not(.active) { color: color-mix(in srgb, var(--xp-link), black 22%); }
 [data-part="sidebar"] .nav-item:not(.active) :is(svg, .plat-ico) { color: color-mix(in srgb, var(--xp-link), black 22%); }
+
+/* Réglages : la colonne reprend le bleu clair du volet, l'encre y reste lisible */
+.prefs-side { background: var(--xp-pane-body) !important; }
+.prefs-cats button { color: #26324d; }
+.prefs-cats button.on, .prefs-me.on { background: var(--accent) !important; color: #ffffff !important; }
+/* Barre latérale réduite : pas de titre coupé au-dessus des icônes */
+@media (max-width: 1100px) {
+  [data-part="nav-main"]::before { content: none !important; }
+  [data-part="nav-main"] { padding-top: 6px; }
+}
+
+/* Barre réduite aux icônes : une section sans icône visible n'y laissait qu'un trait vide */
+@media (max-width: 1100px) {
+  [data-part="nav-collections"] .nav-sec:not(.open), [data-part="nav-collections"] .nav-sec:not(:has(.nav-item:not(.small))) { display: none; }
+}

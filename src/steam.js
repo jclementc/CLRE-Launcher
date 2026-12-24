@@ -2,6 +2,7 @@
 // Aucune clé API requise : jeux installés, temps de jeu, dernière session, collections
 // et favoris viennent de ce que Steam écrit sur le disque. Une clé Web API (optionnelle)
 // ajoute les jeux possédés jamais lancés sur ce PC.
+const { tr, getLang } = require('./i18n');
 const fs = require('fs');
 const path = require('path');
 const { execFile, execFileSync } = require('child_process');
@@ -246,10 +247,10 @@ async function fetchOwnedGames(apiKey, steamId) {
 
 async function loadLibrary({ apiKey, steamId: forcedId, fresh, ownedFile } = {}) {
   const steamPath = findSteamPath();
-  if (!steamPath) throw new Error('Steam introuvable sur ce PC.');
+  if (!steamPath) throw new Error(tr('err.noSteam'));
   const users = findUsers(steamPath);
   const user = (forcedId && users.find((u) => u.id64 === forcedId)) || users[0];
-  if (!user) throw new Error('Aucun compte Steam connecté trouvé.');
+  if (!user) throw new Error(tr('err.noSteamUser'));
 
   const games = new Map();
   const ensure = (appid) => {
@@ -341,7 +342,7 @@ async function loadLibrary({ apiKey, steamId: forcedId, fresh, ownedFile } = {})
     g.store = 'steam';
     list.push(g);
   }
-  list.sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
+  list.sort((a, b) => a.name.localeCompare(b.name, getLang(), { sensitivity: 'base' }));
 
   return {
     steamPath,

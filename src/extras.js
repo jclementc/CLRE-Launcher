@@ -1,6 +1,7 @@
 // Données en plus de la bibliothèque : sessions, téléchargements, captures, actus, succès, amis,
 // liste de souhaits et disques. Tout est lu en local ou via les API Steam publiques ;
 // succès et amis demandent la clé Web API.
+const { tr, steamLang, onChange } = require('./i18n');
 const fs = require('fs');
 const path = require('path');
 const { readJsonSafe, writeJsonAtomic } = require('./fsutil');
@@ -152,6 +153,7 @@ function screenshotApps(steamPath, accountId) {
 
 // ---------- Actus ----------
 const cache = new Map();
+onChange(() => cache.clear());
 async function cached(key, ttlSec, fn) {
   const hit = cache.get(key);
   if (hit && hit.t > now() - ttlSec) return hit.v;
@@ -176,7 +178,7 @@ function cleanText(s) {
 async function news(appid, count = 5) {
   return cached(`news:${appid}:${count}`, 1800, async () => {
     const r = await fetch(`https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${appid}&count=${count}&maxlength=600&format=json`);
-    if (!r.ok) throw new Error(`Actus indisponibles (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(tr('err.news', { status: r.status }));
     const items = ((await r.json()).appnews || {}).newsitems || [];
     // On écarte les relais de presse dans des alphabets que l'interface n'affiche pas (cyrillique, asiatique)
     const foreign = /[Ѐ-ӿ぀-ヿ一-鿿가-힯]/;
@@ -192,13 +194,13 @@ async function achievements(apiKey, steamId, appid) {
   return cached(`ach:${steamId}:${appid}`, 300, async () => {
     const base = 'https://api.steampowered.com';
     const [pr, sr, gr] = await Promise.all([
-      fetch(`${base}/ISteamUserStats/GetPlayerAchievements/v1/?key=${encodeURIComponent(apiKey)}&steamid=${steamId}&appid=${appid}&l=french`),
-      fetch(`${base}/ISteamUserStats/GetSchemaForGame/v2/?key=${encodeURIComponent(apiKey)}&appid=${appid}&l=french`),
+      fetch(`${base}/ISteamUserStats/GetPlayerAchievements/v1/?key=${encodeURIComponent(apiKey)}&steamid=${steamId}&appid=${appid}&l=${steamLang()}`),
+      fetch(`${base}/ISteamUserStats/GetSchemaForGame/v2/?key=${encodeURIComponent(apiKey)}&appid=${appid}&l=${steamLang()}`),
       fetch(`${base}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=${appid}`),
     ]);
     const player = pr.ok ? (await pr.json()).playerstats : null;
     if (!player || player.success === false) {
-      return { error: player && player.error ? player.error : `Succès indisponibles (HTTP ${pr.status})` };
+      return { error: player && player.error ? player.error : tr('err.ach', { status: pr.status }) };
     }
     const schema = sr.ok ? ((((await sr.json()).game || {}).availableGameStats || {}).achievements || []) : [];
     const global = gr.ok ? ((((await gr.json()).achievementpercentages || {}).achievements) || []) : [];
@@ -222,8 +224,8 @@ async function friends(apiKey, steamId) {
   return cached(`friends:${steamId}`, 60, async () => {
     const base = 'https://api.steampowered.com/ISteamUser';
     const fr = await fetch(`${base}/GetFriendList/v1/?key=${encodeURIComponent(apiKey)}&steamid=${steamId}&relationship=friend`);
-    if (fr.status === 401) return { error: 'Ta liste d’amis est privée : rends-la visible dans tes paramètres de confidentialité Steam' };
-    if (!fr.ok) return { error: `Amis indisponibles (HTTP ${fr.status})` };
+    if (fr.status === 401) return { error: tr('err.friendsPrivate') };
+    if (!fr.ok) return { error: tr('err.friends', { status: fr.status }) };
     const ids = (((await fr.json()).friendslist || {}).friends || []).map((f) => f.steamid);
     const out = [];
     for (let i = 0; i < ids.length; i += 100) {
@@ -241,12 +243,12 @@ async function friends(apiKey, steamId) {
 async function wishlist(steamId) {
   return cached(`wishlist:${steamId}`, 900, async () => {
     const r = await fetch(`https://api.steampowered.com/IWishlistService/GetWishlist/v1/?steamid=${steamId}`);
-    if (!r.ok) return { error: `Liste de souhaits indisponible (HTTP ${r.status})` };
+    if (!r.ok) return { error: tr('err.wishlist', { status: r.status }) };
     const items = ((await r.json()).response || {}).items || [];
     if (!items.length) return { list: [] };
     const out = [];
     for (let i = 0; i < items.length; i += 100) {
-      const input = { ids: items.slice(i, i + 100).map((w) => ({ appid: w.appid })), context: { language: 'french', country_code: 'FR' }, data_request: { include_assets: true } };
+      const input = { ids: items.slice(i, i + 100).map((w) => ({ appid: w.appid })), context: { language: steamLang(), country_code: 'FR' }, data_request: { include_assets: true } };
       const r2 = await fetch(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`);
       if (!r2.ok) continue;
       for (const it of ((await r2.json()).response || {}).store_items || []) {
@@ -258,7 +260,7 @@ async function wishlist(steamId) {
         out.push({
           appid: it.appid, name: it.name, added: w.date_added || 0,
           header: a.header ? 'https://shared.akamai.steamstatic.com/store_item_assets/' + fmt.replace('${FILENAME}', a.header) : '',
-          price: p.formatted_final_price || (it.is_free ? 'Gratuit' : ''),
+          price: p.formatted_final_price || (it.is_free ? tr('shop.freePrice') : ''),
           original: p.formatted_original_price || '',
           discount: Number(p.discount_pct || 0),
           comingSoon: !!it.is_coming_soon || (!p.formatted_final_price && !it.is_free),

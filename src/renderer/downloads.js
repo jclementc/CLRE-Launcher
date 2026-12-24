@@ -19,23 +19,21 @@ function dlCount() { return dlLive().length; }
 
 function fmtEta(sec) {
   if (!isFinite(sec) || sec <= 0) return '';
-  if (sec < 60) return 'moins d’une minute';
+  if (sec < 60) return tr('dl.lessThanMin');
   const m = Math.round(sec / 60);
-  if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60), r = m % 60;
-  return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`;
+  return fmtMin(m);
 }
 
 // « il y a 5 min », « il y a 2 h », « hier »
 function fmtAgo(ms) {
   const m = Math.round((Date.now() - ms) / 60000);
-  if (m < 1) return 'à l’instant';
-  if (m < 60) return `il y a ${m} min`;
+  if (m < 1) return tr('dl.justNow');
+  if (m < 60) return tr('dl.minAgo', { n: m });
   const h = Math.round(m / 60);
-  return h < 24 ? `il y a ${h} h` : 'hier';
+  return h < 24 ? tr('dl.hAgo', { n: h }) : tr('time.yesterdayMid');
 }
 // Petites tailles : « 0 Mo » ne veut rien dire
-const dlSize = (b) => (b && b < 1e6 ? 'moins de 1 Mo' : fmtSize(b));
+const dlSize = (b) => (b && b < 1e6 ? tr('dl.lessThanMb') : fmtSize(b));
 
 function dlGame(d) { return byId(d.key) || { key: d.key, name: d.name, art: {}, store: d.store }; }
 const dlArt = (g) => (g.art && (g.art.header || g.art.hero || g.art.cover)) || '';
@@ -43,19 +41,19 @@ const dlArt = (g) => (g.art && (g.art.header || g.art.hero || g.art.cover)) || '
 // Texte d'état d'un téléchargement, sans les boutons
 function dlLine(d) {
   const pct = Math.round((d.progress || 0) * 100);
-  const size = d.total ? `${fmtSize(d.bytes || 0)} sur ${fmtSize(d.total)}` : d.remaining ? `${fmtSize(d.remaining)} restants` : '';
+  const size = d.total ? tr('dl.sizeOf', { done: fmtSize(d.bytes || 0), total: fmtSize(d.total) }) : d.remaining ? tr('dl.left', { size: fmtSize(d.remaining) }) : '';
   switch (d.phase) {
     case 'downloading': {
       const eta = d.speed && d.remaining ? fmtEta(d.remaining / d.speed) : '';
-      return [`${pct} %`, size, d.speed ? `${fmtSize(d.speed)}/s` : '', eta ? `reste ${eta}` : ''].filter(Boolean).join(' · ');
+      return [fmtPct(pct), size, d.speed ? `${fmtSize(d.speed)}/s` : '', eta ? tr('dl.eta', { time: eta }) : ''].filter(Boolean).join(' · ');
     }
     case 'installing':
-      return d.store === 'gog' ? 'Installation… accepte l’autorisation de Windows si elle s’affiche'
-        : d.store === 'epic' ? 'Finalisation de l’installation…' : 'Installation des fichiers…';
-    case 'queued': return pct ? `En file d’attente · ${pct} %` : 'En file d’attente';
-    case 'paused': return `En pause · ${pct} %${size ? ` · ${size}` : ''}`;
-    case 'error': return d.error || 'Erreur';
-    case 'scheduled': return d.remaining ? `${dlSize(d.remaining)} à télécharger` : 'Prévue';
+      return d.store === 'gog' ? tr('dl.installingUac')
+        : d.store === 'epic' ? tr('dl.finishing') : tr('dl.files');
+    case 'queued': return pct ? tr('dl.queuedPct', { n: pct }) : tr('dl.queued');
+    case 'paused': return `${tr('dl.pausedPct', { n: pct })}${size ? ` · ${size}` : ''}`;
+    case 'error': return d.error || tr('dl.error');
+    case 'scheduled': return d.remaining ? tr('dl.toDownload', { size: dlSize(d.remaining) }) : tr('dl.scheduled');
     default: return '';
   }
 }
@@ -64,17 +62,17 @@ function dlButtons(d) {
   if (d.store === 'steam') {
     // Mise à jour seulement prévue : steam://install ne fait rien sur un jeu installé, mais la vérification
     // des fichiers (steam://validate) télécharge la mise à jour en attente tout de suite.
-    if (d.phase === 'scheduled') return `<button type="button" class="btn btn-ghost dl-btn" data-steam="steam://validate/${encodeURIComponent(d.key)}">Mettre à jour</button>`;
-    return `<button type="button" class="btn btn-ghost dl-btn" data-steam="steam://open/downloads">Gérer dans Steam</button>`;
+    if (d.phase === 'scheduled') return `<button type="button" class="btn btn-ghost dl-btn" data-steam="steam://validate/${encodeURIComponent(d.key)}">${tr('common.update')}</button>`;
+    return `<button type="button" class="btn btn-ghost dl-btn" data-steam="steam://open/downloads">${tr('dl.manageSteam')}</button>`;
   }
   if (d.phase === 'installing') return '';
   const b = (act, label, cls = '') => `<button type="button" class="btn btn-ghost dl-btn ${cls}" data-act="dl-${act}" data-id="${esc(d.key)}">${label}</button>`;
-  const main = d.phase === 'downloading' || d.phase === 'queued' ? b('pause', 'Pause')
-    : b('resume', d.phase === 'error' ? 'Réessayer' : 'Reprendre');
-  return main + b('cancel', 'Annuler', 'dl-cancel');
+  const main = d.phase === 'downloading' || d.phase === 'queued' ? b('pause', tr('dl.pause'))
+    : b('resume', d.phase === 'error' ? tr('common.retry') : tr('dl.resume'));
+  return main + b('cancel', tr('common.cancel'), 'dl-cancel');
 }
 
-const dlKindLabel = (d) => (d.kind === 'update' ? 'Mise à jour' : 'Installation');
+const dlKindLabel = (d) => (d.kind === 'update' ? tr('dl.kindUpdate') : tr('common.installing'));
 const dlChip = (d) => `<span class="dl-chip">${esc(DL_STORE[d.store] || '')}</span><span class="dl-kind">${dlKindLabel(d)}</span>`;
 const dlBar = (d, big) => `<div class="dl-bar ${big ? 'big' : ''} ph-${d.phase}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((d.progress || 0) * 100)}"><div style="width:${Math.max(1.5, (d.progress || 0) * 100)}%"></div></div>`;
 
@@ -83,7 +81,7 @@ function dlHero(d) {
   const g = dlGame(d);
   const art = dlArt(g);
   return `<article class="dl-hero" data-dl="${esc(d.key)}">
-    <button type="button" class="dl-hero-art" data-open="${esc(g.key)}" aria-label="Ouvrir la fiche de ${esc(g.name)}" style="background:${fallbackBg(g)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : ''}</button>
+    <button type="button" class="dl-hero-art" data-open="${esc(g.key)}" aria-label="${tr('dl.openPage', { name: esc(g.name) })}" style="background:${fallbackBg(g)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : ''}</button>
     <div class="dl-hero-body">
       <div class="dl-meta">${dlChip(d)}</div>
       <h2 class="dl-title">${esc(g.name || d.name)}</h2>
@@ -98,7 +96,7 @@ function downloadRow(d) {
   const g = dlGame(d);
   const art = dlArt(g);
   return `<div class="dl-item ph-${d.phase}" data-dl="${esc(d.key)}">
-    <button type="button" class="dl-thumb" data-open="${esc(g.key)}" aria-label="Ouvrir la fiche de ${esc(g.name)}" style="background:${fallbackBg(g)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : ''}</button>
+    <button type="button" class="dl-thumb" data-open="${esc(g.key)}" aria-label="${tr('dl.openPage', { name: esc(g.name) })}" style="background:${fallbackBg(g)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : ''}</button>
     <div class="dl-item-body">
       <div class="dl-item-top"><span class="dl-name">${esc(g.name || d.name)}</span><span class="dl-meta">${dlChip(d)}</span></div>
       ${dlBar(d)}
@@ -112,12 +110,12 @@ function doneRow(x) {
   const g = byId(x.key) || { key: x.key, name: x.name, art: {} };
   const art = dlArt(g);
   return `<div class="dl-item dl-done">
-    <button type="button" class="dl-thumb" data-open="${esc(g.key)}" aria-label="Ouvrir la fiche de ${esc(g.name)}" style="background:${fallbackBg(g)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : ''}</button>
+    <button type="button" class="dl-thumb" data-open="${esc(g.key)}" aria-label="${tr('dl.openPage', { name: esc(g.name) })}" style="background:${fallbackBg(g)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : ''}</button>
     <div class="dl-item-body">
       <div class="dl-item-top"><span class="dl-name">${esc(g.name || x.name)}</span></div>
-      <span class="dl-line">${x.kind === 'update' ? 'Mis à jour' : 'Installé'} ${esc(fmtAgo(x.t))}</span>
+      <span class="dl-line">${x.kind === 'update' ? tr('dl.updated') : tr('dl.installed')} ${esc(fmtAgo(x.t))}</span>
     </div>
-    <span class="dl-actions">${g.installed ? `<button type="button" class="btn btn-light dl-btn" data-act="play" data-id="${esc(g.key)}">${ICONS.play}Jouer</button>` : ''}</span>
+    <span class="dl-actions">${g.installed ? `<button type="button" class="btn btn-light dl-btn" data-act="play" data-id="${esc(g.key)}">${ICONS.play}${tr('common.play')}</button>` : ''}</span>
   </div>`;
 }
 
@@ -126,7 +124,7 @@ function downloadsShelf() {
   const list = dlLive().sort(dlOrder);
   if (!list.length) return '';
   return `<section class="stack">
-    <div class="section-head"><h2 class="section">Téléchargements</h2><button type="button" class="link-btn" data-nav="downloads">Tout voir</button></div>
+    <div class="section-head"><h2 class="section">${tr('nav.downloads')}</h2><button type="button" class="link-btn" data-nav="downloads">${tr('home.seeAll2')}</button></div>
     <div class="dl-list">${list.slice(0, 3).map(downloadRow).join('')}</div>
   </section>`;
 }
@@ -141,24 +139,24 @@ VIEWS.downloads = () => {
   const sched = dlScheduled();
   const speed = live.reduce((s, d) => s + (d.speed || 0), 0);
   const sub = [
-    active.length ? `${active.length} en cours` : '',
-    next.length ? `${next.length} à suivre` : '',
+    active.length ? tr('dl.active', { n: active.length }) : '',
+    next.length ? tr('dl.upNext', { n: next.length }) : '',
     speed ? `${fmtSize(speed)}/s` : '',
-  ].filter(Boolean).join(' · ') || 'Rien ne télécharge en ce moment';
+  ].filter(Boolean).join(' · ') || tr('dl.idle');
   const done = state.dlDone.slice(0, 6);
   const reinstall = games().filter((g) => !g.installed && g.lastPlayed && ['steam', 'epic', 'gog'].includes(g.store)).sort(byRecent).slice(0, 6);
   const section = (title, body, extra = '') => `<section class="stack dl-sec"><div class="section-head"><h2 class="section">${title}</h2>${extra}</div>${body}</section>`;
-  return `<div class="toolbar"><div class="stack-6"><h1>Téléchargements</h1><span class="sub num" id="dl-sub">${esc(sub)}</span></div></div>
-    ${active.length ? section('En cours', `<div class="dl-heroes">${active.map(dlHero).join('')}</div>`) : ''}
-    ${!live.length ? `<div class="dl-empty"><span class="dl-empty-ic">${ICONS.download}</span><div><b>Aucun téléchargement</b><span>Installe un jeu depuis sa fiche : Steam, GOG et Epic s’affichent ici en direct.</span></div></div>` : ''}
-    ${!live.length && reinstall.length ? section('À réinstaller ?', `<p class="section-sub">Joués ces derniers mois, plus sur ton disque</p><div class="grid">${reinstall.map((g) => coverCard(g)).join('')}</div>`) : ''}
-    ${next.length ? section('À suivre', `<div class="dl-list">${next.map(downloadRow).join('')}</div>`) : ''}
-    ${done.length ? section('Terminés', `<div class="dl-list">${done.map(doneRow).join('')}</div>`, '<button type="button" class="link-btn" data-act="dl-clear-done">Effacer</button>') : ''}
+  return `<div class="toolbar"><div class="stack-6"><h1>${tr('nav.downloads')}</h1><span class="sub num" id="dl-sub">${esc(sub)}</span></div></div>
+    ${active.length ? section(tr('common.running'), `<div class="dl-heroes">${active.map(dlHero).join('')}</div>`) : ''}
+    ${!live.length ? `<div class="dl-empty"><span class="dl-empty-ic">${ICONS.download}</span><div><b>${tr('dl.none')}</b><span>${tr('dl.noneHint')}</span></div></div>` : ''}
+    ${!live.length && reinstall.length ? section(tr('dl.reinstall'), `<p class="section-sub">${tr('dl.reinstallSub')}</p><div class="grid">${reinstall.map((g) => coverCard(g)).join('')}</div>`) : ''}
+    ${next.length ? section(tr('dl.next'), `<div class="dl-list">${next.map(downloadRow).join('')}</div>`) : ''}
+    ${done.length ? section(tr('dl.finished'), `<div class="dl-list">${done.map(doneRow).join('')}</div>`, `<button type="button" class="link-btn" data-act="dl-clear-done">${tr('filter.clear')}</button>`) : ''}
     ${sched.length ? `<details class="dl-sched"${state.dlSchedOpen ? ' open' : ''}>
-      <summary><span>Mises à jour prévues par Steam</span><span class="dl-count num">${sched.length}</span></summary>
-      <p class="dl-sched-note">Steam les télécharge tout seul, souvent la nuit ou au lancement du jeu. « Mettre à jour » la lance tout de suite : Steam vérifie d’abord les fichiers du jeu, ce qui prend un moment sur les gros jeux.</p>
+      <summary><span>${tr('dl.steamScheduled')}</span><span class="dl-count num">${sched.length}</span></summary>
+      <p class="dl-sched-note">${tr('dl.steamScheduledHint')}</p>
       <div class="dl-list compact">${sched.map(downloadRow).join('')}</div>
-      <button type="button" class="link-btn" data-steam="steam://open/downloads">Ouvrir les téléchargements de Steam</button>
+      <button type="button" class="link-btn" data-steam="steam://open/downloads">${tr('dl.openSteam')}</button>
     </details>` : ''}`;
 };
 
@@ -168,19 +166,19 @@ const _doActionDl = doAction;
 doAction = async function (act, id, el) {
   const d = id ? state.downloads.find((x) => x.key === id) : null;
   const call = (k) => (d && d.store === 'gog' ? api[`gog${k}`] : api[`epic${k}`])(id);
-  if (act === 'dl-pause') return call('Pause');
+  if (act === 'dl-pause') return call(tr('dl.pause'));
   if (act === 'dl-resume') return call('Resume');
   if (act === 'dl-cancel') {
     // Deux clics : le premier arme le bouton, le second annule (les fichiers téléchargés sont supprimés)
     if (!el.dataset.armed) {
       el.dataset.armed = '1';
-      el.textContent = 'Confirmer ?';
+      el.textContent = tr('dl.confirm');
       el.classList.add('armed');
-      setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.textContent = 'Annuler'; el.classList.remove('armed'); } }, 3500);
+      setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.textContent = tr('common.cancel'); el.classList.remove('armed'); } }, 3500);
       return undefined;
     }
     dlCancelled.add(id);
-    toast(`${d ? d.name : 'Téléchargement'} annulé`);
+    toast(tr('dl.cancelled', { name: d ? d.name : tr('dl.one') }));
     return call('Cancel');
   }
   if (act === 'dl-clear-done') { state.dlDone = []; saveDone(); return render({ quiet: true }); }
@@ -211,7 +209,7 @@ function patchDownloads() {
     const live = dlLive();
     const active = live.filter((d) => d.phase === 'downloading' || d.phase === 'installing').length;
     const speed = live.reduce((s, d) => s + (d.speed || 0), 0);
-    sub.textContent = [active ? `${active} en cours` : '', live.length - active ? `${live.length - active} à suivre` : '', speed ? `${fmtSize(speed)}/s` : ''].filter(Boolean).join(' · ') || 'Rien ne télécharge en ce moment';
+    sub.textContent = [active ? tr('dl.active', { n: active }) : '', live.length - active ? tr('dl.upNext', { n: live.length - active }) : '', speed ? `${fmtSize(speed)}/s` : ''].filter(Boolean).join(' · ') || tr('dl.idle');
   }
 }
 
@@ -226,7 +224,7 @@ api.onDownloads((list) => {
       // On n'annonce qu'après la synchro : un téléchargement annulé dans Steam disparaît aussi de la liste
       const ready = ended.filter((d) => (byId(d.key) || {}).installed);
       if (!ready.length) return;
-      toast(ready.length === 1 ? `${ready[0].name} est prêt` : `${ready.length} téléchargements terminés`);
+      toast(ready.length === 1 ? tr('dl.ready', { name: ready[0].name }) : tr('dl.nDone', { n: ready.length }));
       for (const d of ready) {
         state.dlDone = [{ key: d.key, name: d.name, kind: d.kind, t: Date.now() }, ...state.dlDone.filter((x) => x.key !== d.key)];
       }

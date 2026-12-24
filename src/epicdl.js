@@ -2,6 +2,7 @@
 // https://github.com/legendary-gl/legendary). Le launcher le télécharge une fois depuis GitHub, vérifie
 // son empreinte SHA-256, puis le pilote en ligne de commande. Legendary garde ses données dans
 // %APPDATA%\launcher\legendary, séparées d'une éventuelle installation de Legendary ou de Heroic.
+const { tr } = require('./i18n');
 const fs = require('fs');
 const path = require('path');
 const { writeAtomic } = require('./fsutil');
@@ -54,10 +55,10 @@ class EpicDl {
   async ensureBin() {
     if (this.hasBin()) return;
     const r = await fetch(LEGENDARY.url, { headers: { 'User-Agent': 'CLRE-Launcher' } });
-    if (!r.ok) throw new Error(`Impossible de télécharger Legendary (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(tr('epicErr.tool', { status: r.status }));
     const buf = Buffer.from(await r.arrayBuffer());
     const sum = crypto.createHash('sha256').update(buf).digest('hex');
-    if (sum !== LEGENDARY.sha256) throw new Error('Le fichier Legendary téléchargé ne correspond pas à la version attendue');
+    if (sum !== LEGENDARY.sha256) throw new Error(tr('epicErr.toolHash'));
     fs.mkdirSync(path.dirname(this.bin), { recursive: true });
     fs.writeFileSync(this.bin + '.part', buf);
     fs.renameSync(this.bin + '.part', this.bin);
@@ -106,7 +107,7 @@ class EpicDl {
 
   async finishLogin(code) {
     const r = await this.leg(['auth', '--code', code]);
-    if (r.code !== 0 || !this.user()) throw new Error(EpicDl.lastError(r.err) || 'Connexion Epic refusée');
+    if (r.code !== 0 || !this.user()) throw new Error(EpicDl.lastError(r.err) || tr('epicErr.refused'));
     this.owned = null; this.ownedAt = 0;
     return this.status();
   }
@@ -117,7 +118,7 @@ class EpicDl {
     let code = '';
     try { code = JSON.parse(s).authorizationCode || ''; } catch { /* pas du JSON */ }
     if (!code) code = (s.match(/authorizationCode["'\s:=]+([0-9a-f]{32})/i) || [])[1] || (/^"?[0-9a-f]{32}"?$/i.test(s) ? s.replace(/"/g, '') : '');
-    if (!code) throw new Error('Colle le texte affiché par la page Epic après la connexion (il contient « authorizationCode »)');
+    if (!code) throw new Error(tr('epicErr.pasteCode'));
     return this.finishLogin(code);
   }
 
@@ -125,7 +126,7 @@ class EpicDl {
     await this.ensureBin(); // avant la fenêtre : une erreur de téléchargement s'affiche tout de suite
     return new Promise((resolve, reject) => {
       const w = new BrowserWindow({
-        parent, modal: !!parent, width: 520, height: 760, autoHideMenuBar: true, title: 'Connexion à Epic Games',
+        parent, modal: !!parent, width: 520, height: 760, autoHideMenuBar: true, title: tr('epicErr.loginTitle'),
         webPreferences: { partition: 'epic-login', contextIsolation: true, nodeIntegration: false, sandbox: true },
       });
       let done = false;
@@ -144,7 +145,7 @@ class EpicDl {
       w.webContents.setWindowOpenHandler(({ url }) => (/^https:\/\//.test(url)
         ? { action: 'allow', overrideBrowserWindowOptions: { parent: w, width: 520, height: 680, autoHideMenuBar: true, webPreferences: { partition: 'epic-login', sandbox: true } } }
         : { action: 'deny' }));
-      w.on('closed', () => { if (!done) { done = true; reject(new Error('Connexion Epic annulée')); } });
+      w.on('closed', () => { if (!done) { done = true; reject(new Error(tr('epicErr.cancelled'))); } });
       w.loadURL(AUTH_URL);
     });
   }
@@ -215,7 +216,7 @@ class EpicDl {
 
   async uninstall(appName) {
     const r = await this.leg(['-y', 'uninstall', appName]);
-    if (r.code !== 0 || this.isInstalled(appName)) throw new Error(EpicDl.lastError(r.err) || 'Désinstallation impossible');
+    if (r.code !== 0 || this.isInstalled(appName)) throw new Error(EpicDl.lastError(r.err) || tr('epicErr.uninstall'));
   }
 
   // ---------- File de téléchargement ----------
@@ -234,10 +235,10 @@ class EpicDl {
   }
 
   async enqueue(appName, name, opts = {}) {
-    if (!this.user()) throw Object.assign(new Error('Connecte ton compte Epic'), { code: 'nologin' });
+    if (!this.user()) throw Object.assign(new Error(tr('epic.needAccount')), { code: 'nologin' });
     await this.ensureBin();
     const o = (this.owned || []).find((x) => x.appName === appName);
-    if (o && o.thirdParty) throw new Error('Ce jeu s’installe par un autre launcher (Ubisoft Connect ou EA app)');
+    if (o && o.thirdParty) throw new Error(tr('epicErr.thirdParty'));
     const key = `epic:${appName}`;
     const ex = this.jobs.find((j) => j.key === key);
     if (ex) { if (ex.state !== 'downloading' && ex.state !== 'installing') { ex.state = 'queued'; ex.error = ''; this.save(); this.next(); } return { queued: true }; }
@@ -312,7 +313,7 @@ class EpicDl {
         this.onDone(j);
       } else {
         j.state = 'error'; j.speed = 0;
-        j.error = EpicDl.lastError(r.err) || `Legendary a échoué (code ${r.code})`;
+        j.error = EpicDl.lastError(r.err) || tr('epicErr.failed', { code: r.code });
       }
     }).finally(() => { this.current = null; this.save(); this.next(); });
   }

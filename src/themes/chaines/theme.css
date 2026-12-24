@@ -20,9 +20,9 @@
   --control: #d7dde3;
   --control-strong: #ffffff;
   --text: #3f4952;
-  --text-2: #6e7882;
-  --muted: #98a1aa;
-  --on-accent: #ffffff;
+  --text-2: #535a62;
+  --muted: #5b6268;
+  --on-accent: #10222c;
   --on-text: #ffffff;
   --knob: #ffffff;
   --art-fallback: linear-gradient(160deg, #ffffff 0%, #e4e8ec 100%);
@@ -182,6 +182,7 @@ h1, h2.section { font-weight: 800; letter-spacing: -0.01em; color: #5a6570; }
   font-size: 11px; font-weight: 700; color: var(--text-2);
   background: radial-gradient(circle at 50% 26px, #ffffff 0 22px, var(--tile-edge) 23px 25px, transparent 26px);
 }
+:root[lang='en'].theme-opt-bottom-bar [data-part='nav-collections']::before { content: 'More'; }
 :root.theme-opt-bottom-bar [data-part='nav-collections']::after {
   content: '•••'; position: absolute; left: 0; right: 0; top: 16px; direction: ltr; text-align: center; font-size: 14px; letter-spacing: 1px; color: #9aa4ad;
 }
@@ -209,3 +210,6 @@ h1, h2.section { font-weight: 800; letter-spacing: -0.01em; color: #5a6570; }
 :root.theme-opt-bottom-bar [data-part='nav-collections'] > .nav-sec .nav-sec-toggle { width: auto; height: 28px; padding: 0 10px !important; background: none !important; justify-content: flex-start; font-size: 12px; color: var(--text-2); pointer-events: none; }
 :root.theme-opt-bottom-bar [data-part='nav-collections'] > .nav-sec .nav-sec-body { position: static !important; transform: none !important; opacity: 1 !important; visibility: visible !important; display: flex !important; max-height: none !important; box-shadow: none !important; padding: 0 !important; min-width: 0; background: none; }
 :root.theme-opt-bottom-bar [data-part='nav-collections'] > .nav-sec::before { display: none; }
+
+/* Fenêtre basse : la bannière laisse la place à la barre du bas, ses boutons restent visibles */
+:root.theme-opt-bottom-bar .spotlight { min-height: clamp(420px, calc(100vh - 150px), 1240px); }

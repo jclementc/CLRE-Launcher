@@ -5,7 +5,7 @@ const vm = require('vm');
 
 let bad = 0;
 let n = 0;
-for (const dir of ['src', 'src/renderer', 'scripts', 'test']) {
+for (const dir of ['src', 'src/i18n', 'src/renderer', 'scripts', 'test']) {
   for (const f of fs.readdirSync(path.join(__dirname, '..', dir)).filter((x) => x.endsWith('.js'))) {
     n++;
     const code = fs.readFileSync(path.join(__dirname, '..', dir, f), 'utf8');

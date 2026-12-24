@@ -1,0 +1,103 @@
+{
+  "id": "vice",
+  "name": "Vice",
+  "author": "CLRE",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Coucher de soleil sur le front de mer : ciel rose et corail, palmiers, hôtels art déco, et des étoiles de recherche qui s'allument quand tu joues.",
+  "colorScheme": "dark",
+  "schemes": {
+    "Coucher de soleil": {
+      "--bg-rgb": "27 11 38",
+      "--card-rgb": "44 19 56",
+      "--raised-rgb": "60 27 74",
+      "--popover-rgb": "38 16 50",
+      "--glass-rgb": "22 8 32",
+      "--accent": "#ff6fae",
+      "--accent-rgb": "255 111 174",
+      "--accent-2": "#ff9d5c",
+      "--accent-2-rgb": "255 157 92",
+      "--sky-1": "#1d0b33",
+      "--sky-2": "#4b1259",
+      "--sky-3": "#8c1f63",
+      "--sky-4": "#b03a4c",
+      "--sun": "#c2472f",
+      "--sea-1": "#5f1a55",
+      "--sea-2": "#1c0a30",
+      "--city": "#2e0d3f",
+      "--palm": "#12051d"
+    },
+    "Nuit néon": {
+      "--bg-rgb": "10 12 34",
+      "--card-rgb": "21 24 58",
+      "--raised-rgb": "31 35 78",
+      "--popover-rgb": "18 20 50",
+      "--glass-rgb": "7 8 26",
+      "--accent": "#ff5fc4",
+      "--accent-rgb": "255 95 196",
+      "--accent-2": "#5fd9ff",
+      "--accent-2-rgb": "95 217 255",
+      "--sky-1": "#070922",
+      "--sky-2": "#12164a",
+      "--sky-3": "#2f1d6e",
+      "--sky-4": "#702273",
+      "--sun": "#8d93b8",
+      "--sea-1": "#251a5c",
+      "--sea-2": "#070820",
+      "--city": "#0c0e30",
+      "--palm": "#04051a"
+    },
+    "Lagon": {
+      "--bg-rgb": "5 28 38",
+      "--card-rgb": "10 45 58",
+      "--raised-rgb": "16 60 76",
+      "--popover-rgb": "8 38 50",
+      "--glass-rgb": "4 20 28",
+      "--accent": "#4fe3d0",
+      "--accent-rgb": "79 227 208",
+      "--accent-2": "#ffa08a",
+      "--accent-2-rgb": "255 160 138",
+      "--sky-1": "#05222f",
+      "--sky-2": "#0a4457",
+      "--sky-3": "#1a6470",
+      "--sky-4": "#96504f",
+      "--sun": "#bd5140",
+      "--sea-1": "#0f4f5c",
+      "--sea-2": "#041c26",
+      "--city": "#062c39",
+      "--palm": "#02131b"
+    },
+    "Marécage": {
+      "--bg-rgb": "17 24 15",
+      "--card-rgb": "31 41 26",
+      "--raised-rgb": "43 56 36",
+      "--popover-rgb": "26 35 22",
+      "--glass-rgb": "12 17 10",
+      "--accent": "#ffb347",
+      "--accent-rgb": "255 179 71",
+      "--accent-2": "#b8dd5e",
+      "--accent-2-rgb": "184 221 94",
+      "--sky-1": "#121d14",
+      "--sky-2": "#2a4024",
+      "--sky-3": "#5f5a22",
+      "--sky-4": "#96551f",
+      "--sun": "#b3581c",
+      "--sea-1": "#3a401d",
+      "--sea-2": "#0f170e",
+      "--city": "#1b2816",
+      "--palm": "#0a1009"
+    }
+  },
+  "options": [
+    { "id": "scene", "type": "toggle", "label": "Palmiers et front de mer en fond", "default": true },
+    { "id": "stars", "type": "toggle", "label": "Étoiles de recherche", "default": true }
+  ],
+  "translations": {
+    "en": {
+      "name": "Vice",
+      "description": "Sunset on the waterfront: pink and coral sky, palm trees, art deco hotels, and wanted stars that light up while you play.",
+      "options": { "scene": "Palm trees and waterfront in the background", "stars": "Wanted stars" },
+      "schemes": { "Coucher de soleil": "Sunset", "Nuit néon": "Neon night", "Lagon": "Lagoon", "Marécage": "Swamp" }
+    }
+  }
+}

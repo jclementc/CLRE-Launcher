@@ -22,7 +22,7 @@
 /* Sélection : marche de surface + trait d'accent, le texte reste dans sa couleur */
 .prefs-cats button.on, .prefs-me.on { background: var(--fill-strong); color: var(--text); }
 .prefs-cats button.on::before, .prefs-me.on::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 1px; background: var(--accent); }
-.prefs-me.on small { color: var(--text-2); }
+.prefs-me.on small { color: inherit; }
 .prefs-cats button.dim { opacity: 0.35; }
 /* Icônes : monochromes, dans la couleur du texte (plus de pastilles de couleur) */
 .pref-tile { width: 16px; height: 16px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: currentColor; background: none !important; box-shadow: none; }

@@ -63,7 +63,7 @@ function toastUndo(msg, undo) {
   }
   const plain = document.getElementById('toast');
   if (plain) plain.classList.remove('show');
-  t.innerHTML = `<span>${esc(msg)}</span><button type="button">Annuler</button><i></i>`;
+  t.innerHTML = `<span>${esc(msg)}</span><button type="button">${tr('undo.undo')}</button><i></i>`;
   t.querySelector('button').onclick = () => { clearTimeout(undoTimer); t.classList.remove('show'); undo(); };
   t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
   clearTimeout(undoTimer);
@@ -86,7 +86,7 @@ window.addEventListener('click', (e) => {
     const after = (state.local.status || {})[key] || '';
     if (after === before) return;
     const g = byId(key);
-    toastUndo(after ? `${g ? g.name : 'Jeu'} · ${STATUS_LABEL()[after]}` : 'Statut retiré', () => setStatusFor(key, before));
+    toastUndo(after ? `${g ? g.name : tr('undo.game')} · ${STATUS_LABEL()[after]}` : tr('undo.statusRemoved'), () => setStatusFor(key, before));
   }, 0);
 }, true);
 const _toggleColl = toggleInCollection;
@@ -97,7 +97,7 @@ toggleInCollection = function (id, key, silent) {
   _toggleColl(id, key);
   if (silent || !c) return;
   const g = byId(key);
-  toastUndo(had ? `Retiré de « ${c.name} »` : `${g ? g.name : 'Jeu'} ajouté à « ${c.name} »`, () => toggleInCollection(id, key, true));
+  toastUndo(had ? tr('undo.collRemoved', { name: c.name }) : tr('undo.collAdded', { game: g ? g.name : tr('undo.game'), name: c.name }), () => toggleInCollection(id, key, true));
 };
 
 // ---------- Menu clic droit sur une jaquette ----------
@@ -114,21 +114,21 @@ function openMenu(key, x, y) {
   m.className = 'ctx-menu';
   m.setAttribute('role', 'menu');
   m.innerHTML = `<div class="ctx-head">${esc(g.name)}</div>
-    ${g.installed || g.managed ? it('play', 'Jouer', ICONS.play) : it('install', 'Installer', ICONS.download)}
-    ${it('open', 'Voir la fiche', ICONS.ext)}
+    ${g.installed || g.managed ? it('play', tr('common.play'), ICONS.play) : it('install', tr('common.install'), ICONS.download)}
+    ${it('open', tr('home.viewPage'), ICONS.ext)}
     <div class="ctx-sep"></div>
-    ${it('fav', isFav(g) ? 'Retirer des favoris' : 'Ajouter aux favoris', isFav(g) ? ICONS.heartFill : ICONS.heart)}
-    <div class="ctx-sub"><button type="button" role="menuitem" class="has-sub"><span class="ic"></span><span>Statut</span><span class="hint">${esc(st ? STATUSES[st] : 'Aucun')}</span></button>
-      <div class="ctx-menu sub">${Object.entries(STATUSES).map(([id, l]) => it('status', l, st === id ? ICONS.ok : '', `data-v="${id}"`)).join('')}${st ? '<div class="ctx-sep"></div>' + it('status', 'Retirer le statut', '', 'data-v=""') : ''}</div></div>
-    <div class="ctx-sub"><button type="button" role="menuitem" class="has-sub"><span class="ic"></span><span>Ajouter à une collection</span></button>
-      <div class="ctx-menu sub">${cols.map((c) => it('coll', esc(c.name), c.keys.includes(g.key) ? ICONS.ok : '', `data-v="${esc(c.id)}"`)).join('')}${cols.length ? '<div class="ctx-sep"></div>' : ''}${it('newcoll', 'Nouvelle collection…', ICONS.plus)}</div></div>
+    ${it('fav', isFav(g) ? tr('game.favRemove') : tr('game.favAdd'), isFav(g) ? ICONS.heartFill : ICONS.heart)}
+    <div class="ctx-sub"><button type="button" role="menuitem" class="has-sub"><span class="ic"></span><span>${tr('filter.status')}</span><span class="hint">${esc(st ? STATUSES[st] : tr('menu.noStatus'))}</span></button>
+      <div class="ctx-menu sub">${Object.entries(STATUSES).map(([id, l]) => it('status', l, st === id ? ICONS.ok : '', `data-v="${id}"`)).join('')}${st ? '<div class="ctx-sep"></div>' + it('status', tr('progress.clear'), '', 'data-v=""') : ''}</div></div>
+    <div class="ctx-sub"><button type="button" role="menuitem" class="has-sub"><span class="ic"></span><span>${tr('menu.addToColl')}</span></button>
+      <div class="ctx-menu sub">${cols.map((c) => it('coll', esc(c.name), c.keys.includes(g.key) ? ICONS.ok : '', `data-v="${esc(c.id)}"`)).join('')}${cols.length ? '<div class="ctx-sep"></div>' : ''}${it('newcoll', tr('menu.newColl'), ICONS.plus)}</div></div>
     <div class="ctx-sep"></div>
-    ${g.installDir && g.installed ? it('folder', 'Ouvrir le dossier', ICONS.folder) : ''}
-    ${it('party-plan', 'Planifier une soirée…')}
-    ${it('assets', 'Visuels…', ICONS.image)}
-    ${it('shortcut', 'Créer un raccourci sur le Bureau')}
+    ${g.installDir && g.installed ? it('folder', tr('game.openFolder'), ICONS.folder) : ''}
+    ${it('party-plan', tr('menu.planParty'))}
+    ${it('assets', tr('menu.artwork'), ICONS.image)}
+    ${it('shortcut', tr('menu.shortcut'))}
     <div class="ctx-sep"></div>
-    ${it('hide', (state.local.hidden || []).includes(g.key) ? 'Ne plus masquer' : 'Masquer ce jeu')}`;
+    ${it('hide', (state.local.hidden || []).includes(g.key) ? tr('hidden.unhide') : tr('hidden.hide'))}`;
   document.body.appendChild(m);
   const r = m.getBoundingClientRect();
   m.style.left = `${Math.min(x, window.innerWidth - r.width - 8)}px`;
@@ -142,7 +142,7 @@ function openMenu(key, x, y) {
     const a = b.dataset.ctx;
     closeMenu();
     if (a === 'open') return go({ view: 'game', id: g.key });
-    if (a === 'status') { const before = statusOf(g); setStatusFor(g.key, b.dataset.v); return toastUndo(b.dataset.v ? `${g.name} · ${STATUSES[b.dataset.v]}` : 'Statut retiré', () => setStatusFor(g.key, before)); }
+    if (a === 'status') { const before = statusOf(g); setStatusFor(g.key, b.dataset.v); return toastUndo(b.dataset.v ? `${g.name} · ${STATUSES[b.dataset.v]}` : tr('undo.statusRemoved'), () => setStatusFor(g.key, before)); }
     if (a === 'coll') return toggleInCollection(b.dataset.v, g.key);
     if (a === 'newcoll') return doAction('new-collection-with', g.key);
     return doAction(a, g.key, b);
@@ -184,13 +184,13 @@ doAction = async function (act, id, el) {
     const r = await _doAction5(act, id, el);
     const g = byId(id) || (state.lib.games.find((x) => x.key === id));
     const now = (state.local.hidden || []).includes(id);
-    toastUndo(now ? `${g ? g.name : 'Jeu'} masqué` : `${g ? g.name : 'Jeu'} visible à nouveau`, () => { state.local.hidden = before; saveLocal(); render({ quiet: true }); });
+    toastUndo(now ? tr('undo.hidden', { game: g ? g.name : tr('undo.game') }) : tr('undo.shown', { game: g ? g.name : tr('undo.game') }), () => { state.local.hidden = before; saveLocal(); render({ quiet: true }); });
     return r;
   }
   if (act === 'fav') {
     const r = await _doAction5(act, id, el);
     const g = byId(id);
-    toastUndo(g && isFav(g) ? `${g.name} ajouté aux favoris` : `${g ? g.name : 'Jeu'} retiré des favoris`, () => _doAction5('fav', id, el));
+    toastUndo(g && isFav(g) ? tr('undo.favAdded', { game: g.name }) : tr('undo.favRemoved', { game: g ? g.name : tr('undo.game') }), () => _doAction5('fav', id, el));
     return r;
   }
   if (act === 'clear-filter') { const f = { ...filters() }; delete f[id]; state.local.filters = f; saveLocal(); return render({ quiet: true }); }
@@ -210,22 +210,22 @@ filterBar = function () {
     const [label, opts] = FILTERS[k];
     const o = opts().find(([val]) => String(val) === String(v));
     const text = o ? String(o[1]).replace(/\s*\(\d+\)$/, '') : v;
-    return `<button type="button" class="pill" data-act="clear-filter" data-id="${k}" title="Retirer ce filtre"><span class="pk">${esc(label)}</span>${esc(text)}<span class="px" aria-hidden="true">×</span></button>`;
+    return `<button type="button" class="pill" data-act="clear-filter" data-id="${k}" title="${tr('filter.removeOne')}"><span class="pk">${esc(label)}</span>${esc(text)}<span class="px" aria-hidden="true">×</span></button>`;
   });
   const bar = _filterBar();
   if (!pills.length) return bar;
   const i = bar.lastIndexOf('</div>');
-  return bar.slice(0, i) + `<div class="pills" aria-label="Filtres actifs">${pills.join('')}</div>` + bar.slice(i);
+  return bar.slice(0, i) + `<div class="pills" aria-label="${tr('filter.active')}">${pills.join('')}</div>` + bar.slice(i);
 };
 
 // ---------- Erreurs claires ----------
 function friendlyError(msg) {
   const m = String(msg || '');
-  if (!navigator.onLine || /fetch failed|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|getaddrinfo|network|Failed to fetch|ERR_INTERNET/i.test(m)) return ['Pas de connexion internet', 'Ta bibliothèque marche hors ligne. Le magasin, les actus et les infos en ligne reviendront avec la connexion'];
-  if (/HTTP 429/.test(m)) return ['Trop de requêtes d’un coup', 'Le service demande de patienter un peu. Réessaie dans une minute'];
-  if (/HTTP 5\d\d/.test(m)) return ['Le service ne répond pas', 'Le serveur a un souci de son côté. Réessaie dans quelques minutes'];
-  if (/HTTP 40[13]/.test(m)) return ['Accès refusé par le service', 'Ta clé API est peut-être expirée : vérifie-la dans les réglages'];
-  if (/HTTP 404/.test(m)) return ['Introuvable', 'Cette page n’existe plus sur le service'];
+  if (!navigator.onLine || /fetch failed|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|getaddrinfo|network|Failed to fetch|ERR_INTERNET/i.test(m)) return [tr('err.offline'), tr('err.offlineHint')];
+  if (/HTTP 429/.test(m)) return [tr('err.tooMany'), tr('err.tooManyHint')];
+  if (/HTTP 5\d\d/.test(m)) return [tr('err.down'), tr('err.downHint')];
+  if (/HTTP 40[13]/.test(m)) return [tr('err.denied'), tr('err.deniedHint')];
+  if (/HTTP 404/.test(m)) return [tr('err.notFound'), tr('err.notFoundHint')];
   return null;
 }
 function clearErrors(obj) {
@@ -245,11 +245,11 @@ function offlineBanner() {
   b = document.createElement('div');
   b.id = 'offline-banner';
   b.className = 'offline-banner';
-  b.innerHTML = '<span class="dot-off"></span>Hors ligne · tes jeux se lancent normalement, le reste revient avec la connexion';
+  b.innerHTML = `<span class="dot-off"></span>${tr('err.offlineBar')}`;
   document.body.appendChild(b);
 }
 window.addEventListener('offline', offlineBanner);
-window.addEventListener('online', () => { offlineBanner(); clearErrors(state.cache); render({ quiet: true }); toast('De nouveau en ligne'); });
+window.addEventListener('online', () => { offlineBanner(); clearErrors(state.cache); render({ quiet: true }); toast(tr('err.onlineAgain')); });
 offlineBanner();
 
 // ---------- États vides utiles ----------
@@ -258,22 +258,22 @@ const _emptyBox = emptyBox;
 // eslint-disable-next-line no-global-assign
 emptyBox = function (title, text, btn) {
   const fe = friendlyError(text) || (/indisponible/i.test(title) ? friendlyError(text) : null);
-  if (fe) return _emptyBox(fe[0], fe[1], `<button type="button" class="btn btn-ghost" data-act="retry">Réessayer</button>`);
+  if (fe) return _emptyBox(fe[0], fe[1], `<button type="button" class="btn btn-ghost" data-act="retry">${tr('common.retry')}</button>`);
   if (btn) return _emptyBox(title, text, btn);
   const r = state.route;
   const lp = lastPlayed();
-  const playBtn = (g, label) => (g ? `<button type="button" class="btn btn-light" data-act="play" data-id="${esc(g.key)}">${ICONS.play}${esc(label || `Lancer ${g.name}`)}</button>` : '');
+  const playBtn = (g, label) => (g ? `<button type="button" class="btn btn-light" data-act="play" data-id="${esc(g.key)}">${ICONS.play}${esc(label || tr('empty.launch', { name: g.name }))}</button>` : '');
   const nav = (view, label) => `<button type="button" class="btn btn-ghost" data-act="nav" data-id="${view}">${esc(label)}</button>`;
   let extra = '';
-  if (r.view === 'search' && state.search) extra = `<button type="button" class="btn btn-ghost" data-act="shop-search" data-id="${esc(state.search)}">Chercher « ${esc(state.search)} » sur le magasin Steam</button>`;
-  else if (Object.values(filters()).some(Boolean) && ['all', 'installed', 'favorites', 'store', 'collection', 'mycoll', 'status'].includes(r.view)) extra = `<button type="button" class="btn btn-ghost" data-act="reset-filters">Effacer les filtres</button>`;
-  else if (r.view === 'favorites') extra = nav('all', 'Parcourir tous les jeux') + '<small class="empty-hint">Astuce : clic droit sur une jaquette → Ajouter aux favoris</small>';
-  else if (r.view === 'mycoll') extra = nav('all', 'Choisir des jeux') + '<small class="empty-hint">Clic droit sur une jaquette → Ajouter à une collection</small>';
-  else if (r.view === 'status') extra = nav('all', 'Voir tous les jeux') + '<small class="empty-hint">Clic droit sur une jaquette → Statut</small>';
-  else if (['recap', 'journal', 'history'].includes(r.view)) extra = playBtn(lp, lp ? `Reprendre ${lp.name}` : '');
-  else if (r.view === 'showcase') extra = playBtn(lp) + nav('all', 'Voir mes jeux');
-  else if (r.view === 'downloads') extra = nav('shop', 'Ouvrir le magasin');
-  else if (r.view === 'game' && ['perf', 'journal', 'sessions'].includes(r.tab)) { const g = byId(r.id); extra = g && g.installed ? playBtn(g, 'Jouer maintenant') : ''; }
+  if (r.view === 'search' && state.search) extra = `<button type="button" class="btn btn-ghost" data-act="shop-search" data-id="${esc(state.search)}">${tr('empty.searchStore', { q: esc(state.search) })}</button>`;
+  else if (Object.values(filters()).some(Boolean) && ['all', 'installed', 'favorites', 'store', 'collection', 'mycoll', 'status'].includes(r.view)) extra = `<button type="button" class="btn btn-ghost" data-act="reset-filters">${tr('empty.clearFilters')}</button>`;
+  else if (r.view === 'favorites') extra = nav('all', tr('empty.browseAll')) + `<small class="empty-hint">${tr('empty.tipFav')}</small>`;
+  else if (r.view === 'mycoll') extra = nav('all', tr('empty.pickGames')) + `<small class="empty-hint">${tr('empty.tipColl')}</small>`;
+  else if (r.view === 'status') extra = nav('all', tr('empty.seeAllGames')) + `<small class="empty-hint">${tr('empty.tipStatus')}</small>`;
+  else if (['recap', 'journal', 'history'].includes(r.view)) extra = playBtn(lp, lp ? tr('empty.resume', { name: lp.name }) : '');
+  else if (r.view === 'showcase') extra = playBtn(lp) + nav('all', tr('empty.seeMine'));
+  else if (r.view === 'downloads') extra = nav('shop', tr('empty.openStore'));
+  else if (r.view === 'game' && ['perf', 'journal', 'sessions'].includes(r.tab)) { const g = byId(r.id); extra = g && g.installed ? playBtn(g, tr('empty.playNow')) : ''; }
   return _emptyBox(title, text, extra || '');
 };
 
@@ -300,23 +300,23 @@ function openOnboarding(force) {
   el.className = 'onboard';
   const steps = [
     `<div class="ob-step"><div class="ob-logo"><svg width="64" height="64" viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#e9a23b"/><rect x="74" y="58" width="108" height="144" rx="16" fill="#111113" opacity="0.4" transform="rotate(-14 128 130)"/><rect x="74" y="58" width="108" height="144" rx="16" fill="#111113" transform="rotate(3 128 130)"/><path d="M114 108 L150 130 L114 152 Z" fill="#f5f5f7" stroke="#f5f5f7" stroke-width="12" stroke-linejoin="round" transform="rotate(3 128 130)"/></svg></div>
-      <h2>Bienvenue dans CLRE-Launcher</h2><p>J’ai trouvé <b>${total} jeux</b> sur ton PC, toutes plateformes réunies. Rien à connecter : tout est lu directement sur ta machine.</p>
+      <h2>${tr('welcome.title')}</h2><p>${tr('welcome.found')} <b>${tr('common.nGames', { n: total })}</b> ${tr('welcome.foundSub')}</p>
       <div class="ob-plats">${plats.map((p) => `<span class="ob-plat">${typeof platIcon === 'function' ? platIcon(p.id, 16) : ''}<b>${esc(STORE_NAME[p.id] || p.id)}</b><span>${p.count}</span></span>`).join('')}</div></div>`,
-    `<div class="ob-step"><h2>En option</h2><p>Tout marche déjà. Ces options ajoutent des choses en plus :</p>
+    `<div class="ob-step"><h2>${tr('welcome.optional')}</h2><p>${tr('welcome.optionalSub')}</p>
       <ul class="ob-list">
-        <li><b>Clé Steam Web API</b><span>Tes amis en ligne et les succès des jeux jamais lancés. Gratuite sur steamcommunity.com/dev/apikey</span><input id="ob-key" type="password" placeholder="Colle ta clé (facultatif)" autocomplete="off"></li>
-        <li><b>Raccourcis utiles</b><span><kbd>Ctrl</kbd> <kbd>K</kbd> pour chercher · clic droit sur une jaquette pour les actions rapides · <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>L</kbd> pour ouvrir le launcher de partout</span></li>
+        <li><b>${tr('welcome.key')}</b><span>${tr('welcome.keySub')}</span><input id="ob-key" type="password" placeholder="${tr('welcome.keyPaste')}" autocomplete="off"></li>
+        <li><b>${tr('welcome.shortcuts')}</b><span><kbd>Ctrl</kbd> <kbd>K</kbd> ${tr('welcome.toSearch')} <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>L</kbd> ${tr('welcome.toOpen')}</span></li>
       </ul></div>`,
   ];
   let i = 0;
-  el.innerHTML = `<div class="ob-card" role="dialog" aria-modal="true" aria-label="Bienvenue"><div class="ob-body"></div>
+  el.innerHTML = `<div class="ob-card" role="dialog" aria-modal="true" aria-label="${tr('welcome.aria')}"><div class="ob-body"></div>
     <div class="ob-foot"><div class="ob-dots">${steps.map(() => '<span></span>').join('')}</div>
-      <div class="actions"><button type="button" class="btn btn-ghost" data-ob="skip">Passer</button><button type="button" class="btn btn-primary" data-ob="next">Suivant</button></div></div></div>`;
+      <div class="actions"><button type="button" class="btn btn-ghost" data-ob="skip">${tr('welcome.skip')}</button><button type="button" class="btn btn-primary" data-ob="next">${tr('welcome.next')}</button></div></div></div>`;
   document.body.appendChild(el);
   const draw = () => {
     el.querySelector('.ob-body').innerHTML = steps[i];
     el.querySelectorAll('.ob-dots span').forEach((d, k) => d.classList.toggle('on', k === i));
-    el.querySelector('[data-ob="next"]').textContent = i === steps.length - 1 ? 'C’est parti' : 'Suivant';
+    el.querySelector('[data-ob="next"]').textContent = i === steps.length - 1 ? tr('welcome.go') : tr('welcome.next');
   };
   const finish = async () => {
     state.local.onboarded = true;
@@ -327,7 +327,7 @@ function openOnboarding(force) {
     if (Object.keys(patch).length) await api.setPrefs(patch);
     el.classList.remove('on');
     setTimeout(() => el.remove(), 300);
-    if (patch.apiKey) { toast('Clé enregistrée · resynchronisation…'); if (typeof sync === 'function') sync(true); }
+    if (patch.apiKey) { toast(tr('welcome.keySaved')); if (typeof sync === 'function') sync(true); }
     render({ quiet: true });
   };
   el.addEventListener('click', (e) => {
@@ -362,11 +362,11 @@ function presenceCtx() {
   const c = { view: r.view, id: r.id || null, tab: r.tab || null, couch: document.body.classList.contains('couch') };
   try {
     if (r.view === 'search') c.extra = state.search;
-    if (r.view === 'recap' && typeof recapRange === 'function') c.extra = `${{ week: 'Semaine', month: 'Mois', year: 'Année' }[state.recap.mode] || ''} · ${recapRange().label}`;
-    if (r.view === 'showcase') { const sc = state.cache.showcase; if (sc && sc.total) c.extra = `${sc.total} succès débloqués`; }
-    if (r.view === 'tags' && typeof tagCounts === 'function') c.extra = `${tagCounts().length} genres dans sa bibliothèque`;
-    if (r.view === 'downloads') c.extra = `${dlCount()} en cours`;
-    if (r.view === 'wishlist') { const w = state.cache.wishlist; if (w && w.list) c.extra = `${w.list.length} jeux en attente`; }
+    if (r.view === 'recap' && typeof recapRange === 'function') c.extra = `${{ week: tr('recap.week'), month: tr('recap.month'), year: tr('recap.year') }[state.recap.mode] || ''} · ${recapRange().label}`;
+    if (r.view === 'showcase') { const sc = state.cache.showcase; if (sc && sc.total) c.extra = tr('presence.unlocked', { n: sc.total }); }
+    if (r.view === 'tags' && typeof tagCounts === 'function') c.extra = tr('presence.genres', { n: tagCounts().length });
+    if (r.view === 'downloads') c.extra = tr('presence.downloading', { n: dlCount() });
+    if (r.view === 'wishlist') { const w = state.cache.wishlist; if (w && w.list) c.extra = tr('presence.wish', { n: w.list.length }); }
     if (r.view === 'status') c.extra = STATUSES[r.id];
     if (r.view === 'mycoll') { const m = myCollections().find((x) => x.id === r.id); c.extra = m && m.name; }
     if (r.view === 'collection') { const m = (state.lib.collections || []).find((x) => x.id === r.id); c.extra = m && m.name; }
@@ -390,7 +390,7 @@ const _settingsSystem6 = settingsSystem;
 // eslint-disable-next-line no-global-assign
 settingsSystem = function (prefs) {
   const s = prefs.settings || {};
-  return _settingsSystem6(prefs).replace(/(<legend>Statut Discord<\/legend>[\s\S]*?)(<\/fieldset>)/, `$1<label class="check"><input type="checkbox" name="discordBrowse" ${s.discordBrowse !== false ? 'checked' : ''}> Montrer aussi ce que je fais dans le launcher (fiche regardée, magasin, récap…)</label>$2`);
+  return _settingsSystem6(prefs).replace(/(data-set="discord">[\s\S]*?)(<\/fieldset>)/, `$1<label class="check"><input type="checkbox" name="discordBrowse" ${s.discordBrowse !== false ? 'checked' : ''}> ${tr('set.discordBrowse')}</label>$2`);
 };
 const _readExtra6 = readExtraSettings;
 // eslint-disable-next-line no-global-assign

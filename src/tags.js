@@ -1,4 +1,6 @@
-// Tags du magasin Steam (Roguelike, Coop, Monde ouvert…) : noms en français et tags par jeu.
+// Tags du magasin Steam (Roguelike, Coop, Monde ouvert…) : noms et tags par jeu.
+// Les noms français sont toujours chargés : le launcher reconnaît les genres grâce à eux (names).
+// Dans une autre langue, une deuxième liste donne les noms à afficher (shown).
 // Jeux Steam : lus dans appinfo.vdf. Autres jeux reliés à une fiche Steam : demandés une fois au magasin.
 const fs = require('fs');
 const { writeAtomic } = require('./fsutil');
@@ -7,19 +9,37 @@ class Tags {
   constructor(namesFile, cacheFile) {
     this.namesFile = namesFile;
     this.cacheFile = cacheFile;
-    try { this.names = JSON.parse(fs.readFileSync(namesFile, 'utf8')); } catch { this.names = { t: 0, map: {} }; }
+    this.lists = {}; // langue -> { t, map }
+    this.names = this.read('fr');
     try { this.cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch { this.cache = {}; }
   }
-  async loadNames() {
-    if (this.names.t > Date.now() / 1000 - 30 * 86400 && Object.keys(this.names.map).length) return this.names.map;
+  // tag-names.json (français), tag-names-en.json (anglais)
+  fileOf(lang) { return lang === 'fr' ? this.namesFile : this.namesFile.replace(/\.json$/, `-${lang}.json`); }
+  read(lang) {
+    if (!this.lists[lang]) {
+      try { this.lists[lang] = JSON.parse(fs.readFileSync(this.fileOf(lang), 'utf8')); } catch { this.lists[lang] = { t: 0, map: {} }; }
+    }
+    return this.lists[lang];
+  }
+  // Noms à afficher ; en attendant la liste de cette langue, les noms français
+  shown(lang) { const m = this.read(lang).map; return Object.keys(m).length ? m : this.names.map; }
+  // Renvoie true si des noms ont changé. On compare les listes, pas leur taille : il y a autant de tags en français qu'en anglais.
+  async loadNames(lang = 'fr') {
+    const keys = this.names.map, shown = this.shown(lang);
+    for (const l of new Set(['fr', lang])) await this.loadList(l);
+    this.names = this.read('fr');
+    return this.names.map !== keys || this.shown(lang) !== shown;
+  }
+  async loadList(lang) {
+    const have = this.read(lang);
+    if (have.t > Date.now() / 1000 - 30 * 86400 && Object.keys(have.map).length) return;
     try {
-      const r = await fetch('https://store.steampowered.com/tagdata/populartags/french');
-      if (!r.ok) return this.names.map;
+      const r = await fetch(`https://store.steampowered.com/tagdata/populartags/${lang === 'fr' ? 'french' : 'english'}`);
+      if (!r.ok) return;
       const list = await r.json();
-      this.names = { t: Date.now() / 1000, map: Object.fromEntries(list.map((x) => [x.tagid, x.name])) };
-      writeAtomic(this.namesFile, JSON.stringify(this.names));
+      this.lists[lang] = { t: Date.now() / 1000, map: Object.fromEntries(list.map((x) => [x.tagid, x.name])) };
+      writeAtomic(this.fileOf(lang), JSON.stringify(this.lists[lang]));
     } catch { /* hors ligne */ }
-    return this.names.map;
   }
   // Applique les tags connus ; renvoie les jeux à compléter
   apply(games) {

@@ -50,7 +50,7 @@
       "--control-strong": "#5cff4a",
       "--text": "#8bff6b",
       "--text-2": "#58c447",
-      "--muted": "#3f8f33",
+      "--muted": "#56b548",
       "--accent": "#5cff4a",
       "--on-accent": "#041004",
       "--on-text": "#041004",
@@ -80,7 +80,7 @@
       "--control-strong": "#ffb040",
       "--text": "#ffc266",
       "--text-2": "#d18f35",
-      "--muted": "#94621f",
+      "--muted": "#b47c31",
       "--accent": "#ffb040",
       "--on-accent": "#1a0e00",
       "--on-text": "#1a0e00",
@@ -147,5 +147,13 @@
       "label": "Police pixel aussi pour le menu et les noms de jeux",
       "default": false
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "name": "Retro console",
+      "description": "8 and 16-bit consoles: pixel font, stepped borders, blinking cursor, CRT screen.",
+      "options": { "crt": "CRT screen (scanlines and dark corners)", "cursor": "Blinking cursor on the hovered game", "pixel-text": "Pixel font for the menu and game names too" },
+      "schemes": { "8 bits": "8-bit", "Phosphore": "Phosphor", "Ambre": "Amber", "Arcade": "Arcade" }
+    }
+  }
 }

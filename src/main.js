@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell, protocol, net, Tray, Menu, nativeImage, globalShortcut, dialog, Notification, nativeTheme, session } = require('electron');
+const { tr, fmtMin, getLang, ...i18n } = require('./i18n');
 const { Overlay } = require('./overlay');
 const { Crosshair } = require('./crosshair');
 const { Perf } = require('./perf');
@@ -114,6 +115,7 @@ const settings = () => {
   const s = readPrefs().settings || {};
   return {
     notify: { downloads: true, promos: true, friends: true, updates: true, storage: true, recaps: true, party: true, launcher: true, ...(s.notify || {}) },
+    language: ['fr', 'en'].includes(s.language) ? s.language : 'auto', // auto = langue de Windows
     theme: 'dark', // le launcher n'a plus de mode clair
     overlay: { enabled: true, pauseMin: 120, ...(s.overlay || {}) },
     // Réticule : style commun, et les jeux où il s'affiche tout seul (clé du jeu -> true)
@@ -136,6 +138,13 @@ const settings = () => {
     themeCatalog: s.themeCatalog === undefined ? null : s.themeCatalog, // null = catalogue par défaut
   };
 };
+
+// Langue de l'interface : celle des réglages, sinon celle de Windows. Renvoie true si elle change.
+function applyLanguage() {
+  const before = getLang();
+  i18n.setLanguage(i18n.resolve(settings().language, app.getPreferredSystemLanguages(), app.getSystemLocale()));
+  return getLang() !== before;
+}
 
 let win;
 let tray;
@@ -281,7 +290,7 @@ async function sync(fresh) {
   for (const g of all) {
     if (g.needsUpdate && status[g.key] === 'playing' && !notifiedUpdates.has(g.key)) {
       notifiedUpdates.add(g.key);
-      notify('updates', `Mise à jour pour ${g.name}`, g.store === 'steam' ? 'Steam va la télécharger avant ta prochaine partie' : 'Clique sur « Mettre à jour » dans le launcher', { view: 'game', id: g.key });
+      notify('updates', tr('notif.update', { name: g.name }), g.store === 'steam' ? tr('notif.steamWill') : tr('notif.clickUpdate'), { view: 'game', id: g.key });
     }
   }
   // Succès lus en local : compteur par jeu Steam
@@ -289,7 +298,7 @@ async function sync(fresh) {
     const sums = gameinfo.achievementSummaries(lib.steamPath, lib.user.accountId, lib.games.filter((g) => g.store === 'steam').map((g) => g.appid));
     for (const g of all) if (g.store === 'steam' && sums[g.appid]) g.ach = sums[g.appid];
   } catch {}
-  lib.games = all.sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
+  lib.games = all.sort((a, b) => a.name.localeCompare(b.name, getLang(), { sensitivity: 'base' }));
   lib.platforms = ['steam', 'epic', 'gog', 'ubisoft', 'ea', 'xbox', 'battlenet', 'riot', 'amazon', 'itch', 'custom'].map((s) => ({ id: s, count: all.filter((g) => g.store === s).length }));
   lib.steamError = steamError;
   lib.running = running;
@@ -305,15 +314,16 @@ async function sync(fresh) {
   updateTray();
 
   // Visuels manquants (GOG, Ubisoft, EA, jeux ajoutés) cherchés en arrière-plan
-  // Tags du magasin Steam : noms en français + tags des jeux hors Steam reliés à une fiche
+  // Tags du magasin Steam : noms + tags des jeux hors Steam reliés à une fiche
   tags = tags || new Tags(dataFile('tag-names.json'), dataFile('tags-cache.json'));
-  lib.tagNames = tags.names.map;
+  const tagLang = getLang();
+  lib.tagKeys = tags.names.map; // noms français : servent à reconnaître les genres
+  lib.tagNames = tags.shown(tagLang);
   const missing = tags.apply(all);
   (async () => {
-    const before = Object.keys(tags.names.map).length;
-    await tags.loadNames();
+    const changed = await tags.loadNames(tagLang);
     const more = missing.length ? await tags.fetchMissing(missing) : false;
-    if ((more || (!before && Object.keys(tags.names.map).length)) && win) win.webContents.send('library-changed');
+    if ((more || changed) && win) win.webContents.send('library-changed');
   })();
   resolveArt(others, artCache).then((changed) => {
     if (!changed) return;
@@ -487,7 +497,7 @@ function pollDownloads(force) {
   const gone = lastDownloads.filter((d) => d.store === 'steam' && d.phase !== 'scheduled' && !list.some((x) => x.key === d.key));
   // … sauf s'il a été annulé, ou si son disque a été débranché : on vérifie que le jeu est bien installé
   const finished = gone.filter((d) => lib && extras.steamInstalled(lib.steamPath, d.key));
-  for (const d of finished) notify('downloads', `${d.name} est prêt`, d.kind === 'update' ? 'Mise à jour terminée' : 'Téléchargement terminé, tu peux lancer le jeu', { view: 'game', id: d.key });
+  for (const d of finished) notify('downloads', tr('dl.ready', { name: d.name }), d.kind === 'update' ? tr('notif.updateDone') : tr('notif.downloadDone'), { view: 'game', id: d.key });
   if (gone.length) win.webContents.send('library-changed');
   lastDownloads = list;
   lastSig = sig;
@@ -506,7 +516,7 @@ async function checkEpicFree() {
     const fresh = list.filter((x) => !seen.has(x.id));
     p.seenEpicFree = [...new Set([...seen, ...list.map((x) => x.id)])].slice(-60);
     writePrefs(p);
-    if (fresh.length) notify('promos', fresh.length === 1 ? `${fresh[0].name} est gratuit sur Epic` : `${fresh.length} jeux gratuits sur Epic`, fresh.length === 1 ? 'À récupérer cette semaine, il reste à toi ensuite' : fresh.map((x) => x.name).join(' · '), { view: 'wishlist' });
+    if (fresh.length) notify('promos', fresh.length === 1 ? tr('notif.epicFree', { name: fresh[0].name }) : tr('notif.epicFreeN', { n: fresh.length }), fresh.length === 1 ? tr('notif.epicFreeHint') : fresh.map((x) => x.name).join(' · '), { view: 'wishlist' });
   } catch { /* hors ligne */ }
 }
 async function checkPromos() {
@@ -520,8 +530,8 @@ async function checkPromos() {
     const fresh = w.list.filter((x) => x.discount > 0 && (seen[x.appid] || 0) < x.discount);
     p.seenDiscounts = Object.fromEntries(w.list.filter((x) => x.discount > 0).map((x) => [x.appid, x.discount]));
     writePrefs(p);
-    if (fresh.length === 1) notify('promos', `${fresh[0].name} est en promo`, `−${fresh[0].discount} % · ${fresh[0].price}`, { view: 'wishlist' });
-    else if (fresh.length > 1) notify('promos', `${fresh.length} jeux de ta liste en promo`, fresh.slice(0, 3).map((x) => `${x.name} −${x.discount} %`).join(' · '), { view: 'wishlist' });
+    if (fresh.length === 1) notify('promos', tr('notif.onSale', { name: fresh[0].name }), `−${tr('size.pct', { n: fresh[0].discount })} · ${fresh[0].price}`, { view: 'wishlist' });
+    else if (fresh.length > 1) notify('promos', tr('notif.onSaleN', { n: fresh.length }), fresh.slice(0, 3).map((x) => `${x.name} −${tr('size.pct', { n: x.discount })}`).join(' · '), { view: 'wishlist' });
   } catch { /* hors ligne */ }
 }
 let friendGames = null;
@@ -536,7 +546,7 @@ async function checkFriends() {
       for (const p of f.list) {
         if (!p.gameId || friendGames[p.id] === p.gameId) continue;
         const g = games.get(p.gameId);
-        if (g) notify('friends', `${p.name} joue à ${g.name}`, 'Tu as le jeu aussi', { view: 'game', id: g.key });
+        if (g) notify('friends', tr('notif.friendPlays', { friend: p.name, game: g.name }), tr('notif.youHaveIt'), { view: 'game', id: g.key });
       }
     }
     friendGames = nowGames;
@@ -572,7 +582,7 @@ function startFile(file, argStr, cwd, onError) {
     let child;
     if (ext === '.bat' || ext === '.cmd') {
       // Les caractères spéciaux de cmd.exe dans les arguments pourraient enchaîner d'autres commandes.
-      if (/[&|<>^%]/.test(argStr || '') || /["%]/.test(file)) { onError('caractère non pris en charge dans les arguments'); return; }
+      if (/[&|<>^%]/.test(argStr || '') || /["%]/.test(file)) { onError(tr('err.badArgs')); return; }
       const line = `/d /s /c ""${file}"${args.length ? ' ' + args.join(' ') : ''}"`;
       child = spawn('cmd.exe', [line], { cwd, detached: true, stdio: 'ignore', windowsVerbatimArguments: true });
     } else {
@@ -585,7 +595,7 @@ function startFile(file, argStr, cwd, onError) {
 
 function launchExe(g, extra = '') {
   startFile(g.exe, `${g.args || g.launchParam || ''} ${extra}`, g.workingDir || path.dirname(g.exe),
-    () => win && win.webContents.send('toast', `Impossible de lancer ${g.name}`));
+    () => win && win.webContents.send('toast', tr('err.launch', { name: g.name })));
 }
 
 function action(key, kind) {
@@ -615,7 +625,7 @@ function action(key, kind) {
         return gog.enqueue(g.platformId, g.originalName || g.name, { installDir: g.installDir }).catch((e) => ({ error: e.message }));
       }
       if (kind === 'play' && g.exe) return launchExe(g, extra);
-      if (kind === 'store') return search('https://www.gog.com/fr/games?query=');
+      if (kind === 'store') return search(`https://www.gog.com/${getLang()}/games?query=`);
       if (kind === 'uninstall' && gog) {
         return gog.uninstall(g.installDir, g.platformId).then(() => { if (win) win.webContents.send('library-changed'); return { ok: true }; }).catch((e) => ({ error: e.message }));
       }
@@ -626,10 +636,10 @@ function action(key, kind) {
       }
       return open(`goggalaxy://openGameView/${g.platformId}`);
     case 'ubisoft':
-      if (kind === 'store') return search('https://store.ubisoft.com/fr/search?q=');
+      if (kind === 'store') return search(`https://store.ubisoft.com/${getLang() === 'fr' ? 'fr' : 'us'}/search?q=`);
       return open(`uplay://launch/${g.platformId}/0`);
     case 'ea':
-      if (kind === 'store') return search('https://www.ea.com/fr-fr/games/library?q=');
+      if (kind === 'store') return search(`https://www.ea.com/${getLang() === 'fr' ? 'fr-fr/' : ''}games/library?q=`);
       return open(`origin2://game/launch?offerIds=${encodeURIComponent(g.platformId)}`);
     case 'xbox':
       if (kind === 'store') return open(g.storeId ? `ms-windows-store://pdp/?productid=${g.storeId}` : `ms-windows-store://search/?query=${encodeURIComponent(g.originalName || g.name)}`);
@@ -637,11 +647,11 @@ function action(key, kind) {
       return open('xbox://');
     case 'battlenet':
       if (kind === 'play' && g.bnetExe && g.bnetCode) return spawn(g.bnetExe, [`--exec=launch ${g.bnetCode}`], { detached: true, stdio: 'ignore' }).unref();
-      if (kind === 'store') return search('https://shop.battle.net/fr-fr/search?q=');
+      if (kind === 'store') return search(`https://shop.battle.net/${getLang() === 'fr' ? 'fr-fr' : 'en-us'}/search?q=`);
       return open(g.bnetCode ? `battlenet://${g.bnetCode}` : 'battlenet://');
     case 'riot':
       if (g.riotClient && (kind === 'play' || kind === 'install')) return spawn(g.riotClient, [`--launch-product=${g.platformId}`, '--launch-patchline=live'], { detached: true, stdio: 'ignore' }).unref();
-      return open('https://www.riotgames.com/fr');
+      return open(`https://www.riotgames.com/${getLang()}`);
     case 'amazon':
       if (kind === 'store') return search('https://gaming.amazon.com/search?q=');
       return open(kind === 'play' ? `amazon-games://play/${g.platformId}` : 'amazon-games://');
@@ -685,11 +695,11 @@ function updateTray() {
   if (!tray) return;
   const recent = [...games.values()].filter((g) => g.installed && g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 5);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Ouvrir CLRE-Launcher', click: showWindow },
+    { label: tr('tray.open'), click: showWindow },
     { type: 'separator' },
-    ...(recent.length ? [{ label: 'Jouer à', enabled: false }, ...recent.map((g) => ({ label: g.name, click: () => action(g.key, 'play') })), { type: 'separator' }] : []),
-    ...(themes && themes.active().id !== 'graphite' ? [{ label: 'Revenir au thème par défaut', click: resetTheme }, { type: 'separator' }] : []),
-    { label: 'Quitter', click: () => { quitting = true; app.quit(); } },
+    ...(recent.length ? [{ label: tr('tray.play'), enabled: false }, ...recent.map((g) => ({ label: g.name, click: () => action(g.key, 'play') })), { type: 'separator' }] : []),
+    ...(themes && themes.active().id !== 'graphite' ? [{ label: tr('tray.resetTheme'), click: resetTheme }, { type: 'separator' }] : []),
+    { label: tr('tray.quit'), click: () => { quitting = true; app.quit(); } },
   ]));
 }
 
@@ -746,8 +756,7 @@ function checkPause() {
     const step = Math.floor(mins / st.pauseMin);
     if (step >= 1 && (pauseShown[k] || 0) < step) {
       pauseShown[k] = step;
-      const h = Math.floor(mins / 60); const m = mins % 60;
-      overlay.show(overlayInfo(`Ça fait ${h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m} min`} que tu joues. Pense à faire une pause : bois un verre d’eau, regarde au loin.`), 12000);
+      overlay.show(overlayInfo(tr('notif.pause', { time: fmtMin(mins) })), 12000);
     }
   }
 }
@@ -797,7 +806,7 @@ function checkRecaps() {
       month: [new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime() / 1000, new Date(d.getFullYear(), d.getMonth(), 1).getTime() / 1000],
       year: [new Date(d.getFullYear() - 1, 0, 1).getTime() / 1000, new Date(d.getFullYear(), 0, 1).getTime() / 1000],
     };
-    const label = { week: 'de la semaine', month: 'du mois', year: 'de l’année' };
+    const label = { week: tr('story.ofWeek'), month: tr('story.ofMonth'), year: tr('story.ofYear') };
     let ready = null;
     for (const k of ['year', 'month', 'week']) {
       if (seen[k] === ids[k]) continue;
@@ -808,7 +817,7 @@ function checkRecaps() {
       const secs = sessions.list.filter((x) => x.end > from && x.start < to).reduce((a, x) => a + Math.min(x.end, to) - Math.max(x.start, from), 0);
       if (secs < 600) continue;
       const mins = Math.round(secs / 60);
-      ready = [`Ton récap ${label[k]} est prêt`, `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')} de jeu. Ouvre ta story`, { view: 'recap', story: k, offset: -1 }];
+      ready = [tr('notif.recapReady', { period: label[k] }), tr('notif.recapBody', { time: fmtMin(mins) }), { view: 'recap', story: k, offset: -1 }];
     }
     // Enregistré avant de prévenir : notify() écrit aussi dans prefs.json (boîte de notifications)
     p.recapSeen = seen;
@@ -831,7 +840,7 @@ function checkDisks() {
       last[d.root] = Date.now();
       const old = [...games.values()].filter((g) => g.installed && g.sizeOnDisk && g.installDir && g.installDir.toUpperCase().startsWith(d.root) && (!g.lastPlayed || g.lastPlayed < Date.now() / 1000 - 180 * 86400));
       const gb = Math.round(old.reduce((s2, g) => s2 + g.sizeOnDisk, 0) / 1e9);
-      alerts.push([`Disque ${d.root.replace(/[\\/]+$/, '')} presque plein`, `${Math.round(d.free / 1e9)} Go libres${gb ? ` · ${gb} Go récupérables sur ${old.length} jeu${old.length > 1 ? 'x' : ''} pas lancé${old.length > 1 ? 's' : ''} depuis 6 mois` : ''}`, { view: 'storage' }]);
+      alerts.push([tr('notif.diskLow', { disk: d.root.replace(/[\\/]+$/, '') }), `${tr('notif.diskFree', { size: Math.round(d.free / 1e9) })}${gb ? ` · ${tr('notif.diskOld', { gb, n: old.length })}` : ''}`, { view: 'storage' }]);
     }
     if (!alerts.length) return;
     p.diskAlerts = last;
@@ -880,6 +889,9 @@ function createWindow() {
   win.on('close', (e) => {
     if (!quitting && system().closeToTray) { e.preventDefault(); win.hide(); }
   });
+  // Fenêtre vraiment fermée (option « garder dans la barre des tâches » décochée) : on quitte.
+  // Sans ça, l'app continuait sans fenêtre et le relevé des téléchargements plantait (« Object has been destroyed »).
+  win.on('closed', () => { win = null; app.quit(); });
   setInterval(pollRunningSafe, POLL_MS);
   setInterval(pollDownloads, 3000);
 }
@@ -892,13 +904,14 @@ async function playFromArgs(argv) {
   if (!games.size) { try { await sync(); } catch { return false; } }
   action(key, 'play');
   const g = games.get(key);
-  if (g && win) win.webContents.send('toast', `Lancement de ${g.name}…`);
+  if (g && win) win.webContents.send('toast', tr('toast.launching', { name: g.name }));
   return true;
 }
 app.on('second-instance', async (_e, argv) => { if (!(await playFromArgs(argv))) showWindow(); });
 app.on('before-quit', () => { quitting = true; });
 
 app.whenReady().then(() => {
+  applyLanguage();
   sessions = new extras.Sessions(dataFile('sessions.json'));
   perf = new Perf(dataFile('perf'), () => settings().presentMon);
   rarity = new journal.Rarity(dataFile('ach-global.json'));
@@ -923,7 +936,7 @@ app.whenReady().then(() => {
     getDir: () => settings().gogDir,
     onChange: () => pollDownloads(true),
     onDone: (j) => {
-      notify('downloads', `${j.name} est installé`, 'Tu peux lancer le jeu', { view: 'game', id: j.key });
+      notify('downloads', tr('notif.installed', { name: j.name }), tr('notif.canPlay'), { view: 'game', id: j.key });
       if (win) win.webContents.send('library-changed');
     },
   });
@@ -932,7 +945,7 @@ app.whenReady().then(() => {
     getDir: () => settings().epicDir,
     onChange: () => pollDownloads(true),
     onDone: (j) => {
-      notify('downloads', `${j.name} est installé`, 'Tu peux lancer le jeu', { view: 'game', id: j.key });
+      notify('downloads', tr('notif.installed', { name: j.name }), tr('notif.canPlay'), { view: 'game', id: j.key });
       if (win) win.webContents.send('library-changed');
     },
   });
@@ -967,6 +980,7 @@ app.whenReady().then(() => {
     return fs.promises.readFile(hit.file).then((b) => new Response(b, { headers: { 'content-type': hit.type, 'access-control-allow-origin': '*' } }), () => new Response('', { status: 404 }));
   });
   // Lecture synchrone au chargement de la page : le thème est en place avant le premier affichage.
+  ipcMain.on('i18n:boot', (e) => { e.returnValue = { lang: getLang(), locale: i18n.getLocale() }; });
   ipcMain.on('themes:boot', (e) => { try { e.returnValue = themes.active(); } catch { e.returnValue = null; } });
   ipcMain.handle('themes:list', () => ({ themes: themes.list(), active: themes.active(), userDir: themes.userDir }));
   ipcMain.handle('themes:set', (_e, choice) => { const a = themes.set(choice); themes.watch(); applyTheme(); updateTray(); return a; });
@@ -974,14 +988,14 @@ app.whenReady().then(() => {
   // Import d'une archive : chemin déposé sur la fenêtre, ou choisi dans une boîte de dialogue
   ipcMain.handle('themes:import', async (_e, file) => {
     if (!file) {
-      const res = await pickPath('theme', { title: 'Importer un thème', filters: [{ name: 'Thème (.zip)', extensions: ['zip'] }], properties: ['openFile'] });
+      const res = await pickPath('theme', { title: tr('dialog.importTheme'), filters: [{ name: tr('dialog.themeZip'), extensions: ['zip'] }], properties: ['openFile'] });
       if (res.canceled || !res.filePaths[0]) return null;
       file = res.filePaths[0];
     }
     file = String(file);
-    if (path.extname(file).toLowerCase() !== '.zip') throw new Error('Il faut une archive .zip');
+    if (path.extname(file).toLowerCase() !== '.zip') throw new Error(tr('theme.needZip'));
     const st = await fs.promises.stat(file);
-    if (!st.isFile() || st.size > 20 * 1024 * 1024) throw new Error('Archive trop grosse (20 Mo au plus)');
+    if (!st.isFile() || st.size > 20 * 1024 * 1024) throw new Error(tr('err.zipTooBig'));
     return themes.installZip(await fs.promises.readFile(file), { sourceName: path.basename(file, '.zip') });
   });
   // Suppression : le dossier part à la corbeille (récupérable)
@@ -1047,7 +1061,7 @@ app.whenReady().then(() => {
   ipcMain.handle('epic:install-egl', (_e, key) => action(key, 'install-egl'));
   for (const k of ['pause', 'resume', 'cancel']) ipcMain.handle(`epic:${k}`, (_e, key) => epicDl[k](String(key)));
   ipcMain.handle('epic:pick-dir', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Dossier d’installation des jeux Epic', defaultPath: settings().epicDir, properties: ['openDirectory', 'createDirectory'] });
+    const r = await dialog.showOpenDialog(win, { title: tr('dialog.epicDir'), defaultPath: settings().epicDir, properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled) return null;
     const p = readPrefs();
     p.settings = { ...(p.settings || {}), epicDir: r.filePaths[0] };
@@ -1055,7 +1069,7 @@ app.whenReady().then(() => {
     return r.filePaths[0];
   });
   ipcMain.handle('gog:pick-dir', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Dossier d’installation des jeux GOG', defaultPath: settings().gogDir, properties: ['openDirectory', 'createDirectory'] });
+    const r = await dialog.showOpenDialog(win, { title: tr('dialog.gogDir'), defaultPath: settings().gogDir, properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled) return null;
     const p = readPrefs();
     p.settings = { ...(p.settings || {}), gogDir: r.filePaths[0] };
@@ -1123,7 +1137,7 @@ app.whenReady().then(() => {
   ipcMain.handle('party:save', (_e, ev) => parties.save(ev || {}));
   ipcMain.handle('party:remove', (_e, id) => parties.remove(id));
   ipcMain.handle('party:common', async (_e, ids) => {
-    try { return await commonGames(readPrefs().apiKey, ids || [], [...games.values()], (lib && lib.tagNames) || {}); } catch (e) { return { error: e.message }; }
+    try { return await commonGames(readPrefs().apiKey, ids || [], [...games.values()], (lib && lib.tagKeys) || {}); } catch (e) { return { error: e.message }; }
   });
   ipcMain.handle('howlong', async (_e, key) => {
     const g = games.get(String(key));
@@ -1138,22 +1152,22 @@ app.whenReady().then(() => {
     try { return (await gameinfo.epicFree()).map((x) => ({ ...x, owned: ownsByName(x.name) })); } catch (e) { return { error: e.message }; }
   });
   ipcMain.handle('wishlist', async () => {
-    if (!lib || !lib.user.id64) return { error: 'Compte Steam introuvable' };
+    if (!lib || !lib.user.id64) return { error: tr('err.noSteamAccount') };
     try { return await extras.wishlist(lib.user.id64); } catch (e) { return { error: e.message }; }
   });
 
   // Jeux ajoutés à la main
   ipcMain.handle('pick-exe', async () => {
-    const r = await pickPath('exe', { title: 'Choisir le jeu', properties: ['openFile'], filters: [{ name: 'Programmes', extensions: ['exe', 'lnk', 'bat', 'url'] }] });
+    const r = await pickPath('exe', { title: tr('dialog.pickGame'), properties: ['openFile'], filters: [{ name: tr('dialog.programs'), extensions: ['exe', 'lnk', 'bat', 'url'] }] });
     return r.canceled ? null : r.filePaths[0];
   });
   ipcMain.handle('pick-image', async () => {
-    const r = await pickPath('image', { title: 'Choisir une jaquette', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
+    const r = await pickPath('image', { title: tr('dialog.pickCover'), properties: ['openFile'], filters: [{ name: tr('dialog.images'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
     return r.canceled ? null : r.filePaths[0];
   });
   ipcMain.handle('custom:add', (_e, { name, exe, args, cover } = {}) => {
-    if (typeof exe !== 'string' || !path.isAbsolute(exe) || !fs.existsSync(exe)) throw new Error('Fichier introuvable');
-    if (!isProgram(exe)) throw new Error('Ce type de fichier ne se lance pas (.exe, .lnk, .url, .bat)');
+    if (typeof exe !== 'string' || !path.isAbsolute(exe) || !fs.existsSync(exe)) throw new Error(tr('err.noFile'));
+    if (!isProgram(exe)) throw new Error(tr('err.badProgram'));
     args = String(args || '').slice(0, 500);
     const p = readPrefs();
     const id = Date.now().toString(36);
@@ -1208,7 +1222,7 @@ app.whenReady().then(() => {
       return all().filter((g) => idx[g.key] && (g.installed || g.lastPlayed)).map((g) => {
         const b = saves.list(g);
         return { key: g.key, name: g.name, cloud: !!(idx[g.key].cloud && Object.values(idx[g.key].cloud).some(Boolean)), last: b[0] ? b[0].time : 0, count: b.length };
-      }).sort((a, b) => b.last - a.last || a.name.localeCompare(b.name, 'fr'));
+      }).sort((a, b) => b.last - a.last || a.name.localeCompare(b.name, getLang()));
     } catch (e) { return { error: e.message }; }
   });
   ipcMain.handle('saves:backup', async (_e, key) => {
@@ -1217,8 +1231,8 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('saves:restore', async (_e, key, id) => {
     const g = games.get(String(key));
-    if (!/^[\d_-]+$/.test(String(id))) throw new Error('Instantané invalide');
-    if (running.includes(String(key))) throw new Error('Ferme le jeu avant de restaurer');
+    if (!/^[\d_-]+$/.test(String(id))) throw new Error(tr('err.badSnapshot'));
+    if (running.includes(String(key))) throw new Error(tr('err.closeGame'));
     return saves.restore(g, id);
   });
   ipcMain.handle('saves:open', (_e, key) => {
@@ -1228,20 +1242,20 @@ app.whenReady().then(() => {
     shell.openPath(dir);
   });
   ipcMain.handle('pick-folder', async () => {
-    const r = await pickPath('folder', { title: 'Choisir un dossier', properties: ['openDirectory', 'createDirectory'] });
+    const r = await pickPath('folder', { title: tr('dialog.pickFolder'), properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   });
 
   // ---------- Raccourcis, options de lancement, jaquettes ----------
   ipcMain.handle('shortcut:create', (_e, key) => {
     const g = games.get(String(key));
-    if (!g) throw new Error('Jeu introuvable');
+    if (!g) throw new Error(tr('err.noGame'));
     return sys.createShortcut(app, shell, g);
   });
   ipcMain.handle('launch-opts:get', (_e, key) => launchOpts(String(key)));
   ipcMain.handle('launch-opts:set', (_e, key, o) => {
     key = String(key);
-    if (!games.has(key)) throw new Error('Jeu introuvable');
+    if (!games.has(key)) throw new Error(tr('err.noGame'));
     const p = readPrefs();
     p.launchOpts = p.launchOpts || {};
     const clean = cleanLaunchOpts(o);
@@ -1250,11 +1264,11 @@ app.whenReady().then(() => {
     return true;
   });
   // Visuels personnalisés. `type` : cover | header | hero | logo (voir assets.js)
-  const gameKey = (key) => { key = String(key); if (!games.has(key)) throw new Error('Jeu introuvable'); return key; };
+  const gameKey = (key) => { key = String(key); if (!games.has(key)) throw new Error(tr('err.noGame')); return key; };
   // Renommer un jeu : nom vide (ou identique à l'original) = nom d'origine rétabli
   ipcMain.handle('name:set', (_e, key, name) => {
     const g = games.get(String(key));
-    if (!g) throw new Error('Jeu introuvable');
+    if (!g) throw new Error(tr('err.noGame'));
     const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 100);
     const p = readPrefs();
     p.nameOverrides = p.nameOverrides || {};
@@ -1270,13 +1284,13 @@ app.whenReady().then(() => {
   ipcMain.handle('sgdb:search', (_e, term) => sgdb.search(term));
   // Corrige le jeu SteamGridDB associé quand la détection se trompe
   ipcMain.handle('sgdb:set-game', (_e, key, id, name) => {
-    if (!Number.isInteger(id)) throw new Error('Jeu invalide');
+    if (!Number.isInteger(id)) throw new Error(tr('err.badGame'));
     sgdb.remember(gameKey(key), { id, name: String(name || '').slice(0, 200) });
     return true;
   });
   ipcMain.handle('sgdb:options', (_e, key, type, page) => sgdb.options(sgdbGame(key), type, Math.max(0, Number(page) || 0)));
   ipcMain.handle('sgdb:apply', async (_e, key, type, url) => {
-    if (!isSgdbImage(url)) throw new Error('Image refusée : adresse inattendue');
+    if (!isSgdbImage(url)) throw new Error(tr('err.badImageHost'));
     await assets.setFromUrl(gameKey(key), type, url);
     return true;
   });
@@ -1310,8 +1324,8 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('assets:pick', async (_e, key, type) => {
     key = gameKey(key);
-    if (!Assets.isType(type)) throw new Error('Type de visuel inconnu');
-    const r = await pickPath('image', { title: `Choisir : ${ASSET_TYPES[type].label.toLowerCase()}`, properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }] });
+    if (!Assets.isType(type)) throw new Error(tr('err.badArt'));
+    const r = await pickPath('image', { title: tr('dialog.pickArt', { type: ASSET_TYPES[type].label.toLowerCase() }), properties: ['openFile'], filters: [{ name: tr('dialog.images'), extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }] });
     if (r.canceled) return false;
     assets.setFromPath(key, type, r.filePaths[0]);
     return true;
@@ -1358,7 +1372,7 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('perf', (_e, key) => (perf ? perf.list(key) : []));
   ipcMain.handle('pick-presentmon', async () => {
-    const r = await pickPath('presentmon', { title: 'Choisir PresentMon.exe', properties: ['openFile'], filters: [{ name: 'PresentMon', extensions: ['exe'] }] });
+    const r = await pickPath('presentmon', { title: tr('dialog.pickPresentMon'), properties: ['openFile'], filters: [{ name: 'PresentMon', extensions: ['exe'] }] });
     return r.canceled ? null : r.filePaths[0];
   });
   // Teinte dominante d'une image (jaquette) : réduite à 32×32, la teinte la plus présente parmi les pixels colorés
@@ -1398,7 +1412,7 @@ app.whenReady().then(() => {
     name = safeFileName(name, 'recap');
     // Captures de dev : enregistrement direct dans un dossier, sans boîte de dialogue
     if (process.env.LAUNCHER_SNAP_SAVE && !app.isPackaged) { const f = path.join(process.env.LAUNCHER_SNAP_SAVE, `${name || 'recap'}.${ext}`); fs.writeFileSync(f, Buffer.from(buf)); return f; }
-    const res = await dialog.showSaveDialog(win, { title: 'Enregistrer la vidéo du récap', defaultPath: path.join(app.getPath('videos'), `${name || 'recap'}.${ext}`), filters: [{ name: 'Vidéo', extensions: [ext] }] });
+    const res = await dialog.showSaveDialog(win, { title: tr('dialog.saveVideo'), defaultPath: path.join(app.getPath('videos'), `${name || 'recap'}.${ext}`), filters: [{ name: tr('dialog.video'), extensions: [ext] }] });
     if (res.canceled) return null;
     fs.writeFileSync(res.filePath, Buffer.from(buf));
     return res.filePath;
@@ -1406,7 +1420,7 @@ app.whenReady().then(() => {
   ipcMain.handle('capture', async (_e, rect, name) => {
     const r = { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) };
     const img = await win.webContents.capturePage(r);
-    const res = await dialog.showSaveDialog(win, { title: 'Enregistrer le récap', defaultPath: path.join(app.getPath('pictures'), `${safeFileName(name, 'recap')}.png`), filters: [{ name: 'Image PNG', extensions: ['png'] }] });
+    const res = await dialog.showSaveDialog(win, { title: tr('dialog.saveRecap'), defaultPath: path.join(app.getPath('pictures'), `${safeFileName(name, 'recap')}.png`), filters: [{ name: tr('dialog.png'), extensions: ['png'] }] });
     if (res.canceled) return null;
     fs.writeFileSync(res.filePath, img.toPNG());
     return res.filePath;
@@ -1414,7 +1428,7 @@ app.whenReady().then(() => {
 
   // ---------- Export / import des données du launcher ----------
   ipcMain.handle('data:export', async () => {
-    const res = await dialog.showSaveDialog(win, { title: 'Exporter mes données', defaultPath: path.join(app.getPath('documents'), `clre-launcher-${new Date().toISOString().slice(0, 10)}.json`), filters: [{ name: 'JSON', extensions: ['json'] }] });
+    const res = await dialog.showSaveDialog(win, { title: tr('dialog.export'), defaultPath: path.join(app.getPath('documents'), `clre-launcher-${new Date().toISOString().slice(0, 10)}.json`), filters: [{ name: 'JSON', extensions: ['json'] }] });
     if (res.canceled) return null;
     const p = readPrefs();
     const data = { app: 'CLRE-Launcher', version: 1, exportedAt: new Date().toISOString(), local: p.local || {}, customGames: p.customGames || [], launchOpts: p.launchOpts || {}, settings: p.settings || {}, sessions: sessions.list, epicStats: readJson('epic-stats.json') };
@@ -1422,11 +1436,11 @@ app.whenReady().then(() => {
     return res.filePath;
   });
   ipcMain.handle('data:import', async () => {
-    const res = await pickPath('data', { title: 'Importer des données', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+    const res = await pickPath('data', { title: tr('dialog.import'), properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
     if (res.canceled) return null;
-    if (fs.statSync(res.filePaths[0]).size > 50 * 1024 * 1024) throw new Error('Fichier trop gros pour un export de CLRE-Launcher');
+    if (fs.statSync(res.filePaths[0]).size > 50 * 1024 * 1024) throw new Error(tr('err.importTooBig'));
     const d = JSON.parse(fs.readFileSync(res.filePaths[0], 'utf8'));
-    if (!d || d.app !== 'CLRE-Launcher') throw new Error('Ce fichier ne vient pas de CLRE-Launcher');
+    if (!d || d.app !== 'CLRE-Launcher') throw new Error(tr('err.notOurs'));
     // Le fichier peut venir de quelqu'un d'autre : on ne reprend que des entrées bien formées, et les
     // programmes à lancer passent par les mêmes règles que ceux choisis dans le launcher.
     const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -1482,21 +1496,21 @@ app.whenReady().then(() => {
     if (u.error || !u.available || p.seenUpdate === u.latest) return;
     p.seenUpdate = u.latest;
     writePrefs(p);
-    notify('launcher', `CLRE-Launcher ${u.latest.replace(/^v/i, '')} est disponible`, 'Clique pour voir les nouveautés et mettre à jour', { view: 'launcher-update' });
+    notify('launcher', tr('notif.newVersion', { version: u.latest.replace(/^v/i, '') }), tr('notif.newVersionHint'), { view: 'launcher-update' });
   };
   setTimeout(autoUpdateCheck, 12000);
   setInterval(autoUpdateCheck, 12 * 3600 * 1000);
   ipcMain.handle('update:check', lookForUpdate);
   ipcMain.handle('update:found', () => foundUpdate);
   ipcMain.handle('update:download', async () => {
-    if (!app.isPackaged) throw new Error('La mise à jour automatique ne marche que depuis le .exe');
-    if (!checkedUpdate) throw new Error('Vérifie d\'abord s\'il existe une nouvelle version');
+    if (!app.isPackaged) throw new Error(tr('err.exeOnly'));
+    if (!checkedUpdate) throw new Error(tr('err.checkFirst'));
     const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
     pendingUpdate = { tmp: await sys.downloadUpdate(checkedUpdate, exe), exe };
     return true;
   });
   ipcMain.handle('update:install', () => {
-    if (!pendingUpdate) throw new Error('Aucune mise à jour téléchargée');
+    if (!pendingUpdate) throw new Error(tr('err.noUpdate'));
     sys.installUpdate(pendingUpdate.tmp, pendingUpdate.exe);
     quitting = true;
     app.quit();
@@ -1518,9 +1532,12 @@ app.whenReady().then(() => {
       if (v === null || v === '') delete p[k]; else p[k] = v;
     }
     writePrefs(p);
+    // Nouvelle langue : menu de la barre des tâches refait et page rechargée
+    const reload = applyLanguage();
+    if (reload) { updateTray(); setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 50); }
     applySystem();
     if (presence) presence.push(true);
-    return true;
+    return { reload };
   });
   ipcMain.handle('local:get', () => readPrefs().local || {});
   ipcMain.handle('local:set', (_e, local) => { const p = readPrefs(); p.local = local; writePrefs(p); return true; });

@@ -3,6 +3,7 @@
 // Un thème ne contient que du CSS et des fichiers statiques : aucun JavaScript n'est exécuté.
 // Ses fichiers sont servis par le protocole clre-theme://<id>/<chemin>, limité au dossier du thème.
 const path = require('path');
+const { tr, getLang } = require('./i18n');
 const fs = require('fs');
 const crypto = require('crypto');
 const { readJsonSafe } = require('./fsutil');
@@ -31,14 +32,14 @@ const slug = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[̀-
 
 async function fetchLimited(fetchFn, url, maxBytes) {
   const u = new URL(url);
-  if (u.protocol !== 'https:' || !CATALOG_HOSTS.has(u.hostname)) throw new Error(`Adresse refusée : ${u.hostname}`);
+  if (u.protocol !== 'https:' || !CATALOG_HOSTS.has(u.hostname)) throw new Error(tr('themeErr.badHost', { host: u.hostname }));
   const res = await fetchFn(u.href, { redirect: 'follow' });
-  if (!res.ok) throw new Error(`Téléchargement impossible (${res.status})`);
-  if (res.url && !CATALOG_HOSTS.has(new URL(res.url).hostname)) throw new Error('Redirection refusée');
+  if (!res.ok) throw new Error(tr('asset.failed', { status: res.status }));
+  if (res.url && !CATALOG_HOSTS.has(new URL(res.url).hostname)) throw new Error(tr('themeErr.redirect'));
   const len = Number(res.headers.get('content-length') || 0);
-  if (len > maxBytes) throw new Error('Fichier trop gros');
+  if (len > maxBytes) throw new Error(tr('themeErr.tooBig'));
   const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > maxBytes) throw new Error('Fichier trop gros');
+  if (buf.length > maxBytes) throw new Error(tr('themeErr.tooBig'));
   return { buf, type: res.headers.get('content-type') || '' };
 }
 
@@ -69,14 +70,20 @@ function readManifest(dir, id, builtin) {
   const options = (Array.isArray(raw.options) ? raw.options : []).slice(0, 16)
     .filter((o) => o && ID_RE.test(String(o.id || '')) && o.type === 'toggle')
     .map((o) => ({ id: o.id, type: 'toggle', label: str(o.label, 60) || o.id, default: !!o.default }));
+  // Textes du thème dans d'autres langues : { "en": { name, description, options: { id: texte }, schemes: { "Nuit": "Night" } } }
+  const one = raw.translations && typeof raw.translations === 'object' && raw.translations[getLang()];
+  const t = one && typeof one === 'object' ? one : {};
+  const texts = (o) => (o && typeof o === 'object' ? o : {});
+  for (const o of options) o.label = str(texts(t.options)[o.id], 60) || o.label;
+  const schemeLabels = Object.fromEntries(Object.keys(schemes).map((n) => [n, str(texts(t.schemes)[n], 40)]).filter(([, l]) => l));
   const css = str(raw.css, 120) || (fs.existsSync(path.join(dir, 'theme.css')) ? 'theme.css' : '');
   const preview = str(raw.preview, 120) || (fs.existsSync(path.join(dir, 'preview.png')) ? 'preview.png' : '');
   return {
     id, builtin,
-    name: str(raw.name, 60) || id,
+    name: str(t.name, 60) || str(raw.name, 60) || id,
     author: str(raw.author, 60),
     version: str(raw.version, 20),
-    description: str(raw.description, 200),
+    description: str(t.description, 200) || str(raw.description, 200),
     apiVersion,
     compatible: apiVersion <= API_VERSION,
     colorScheme: raw.colorScheme === 'light' ? 'light' : 'dark',
@@ -85,7 +92,7 @@ function readManifest(dir, id, builtin) {
     // Un jeu de couleurs peut changer le mode clair/sombre : { "Sombre": "dark" }
     schemeColorSchemes: Object.fromEntries(Object.entries(raw.schemeColorSchemes && typeof raw.schemeColorSchemes === 'object' ? raw.schemeColorSchemes : {})
       .filter(([, v]) => v === 'light' || v === 'dark').map(([k, v]) => [str(k, 40), v])),
-    schemes, options,
+    schemes, schemeLabels, options,
     css: css && SERVED.has(path.extname(css).toLowerCase()) ? css : '',
     preview,
   };
@@ -128,7 +135,7 @@ class Themes {
         if (m) seen.set(id, m);
       }
     }
-    return [...seen.values()].sort((a, b) => (a.id === DEFAULT_ID ? -1 : b.id === DEFAULT_ID ? 1 : a.name.localeCompare(b.name, 'fr')));
+    return [...seen.values()].sort((a, b) => (a.id === DEFAULT_ID ? -1 : b.id === DEFAULT_ID ? 1 : a.name.localeCompare(b.name, getLang())));
   }
 
   // Ce que la page applique au démarrage : le CSS à charger et les variables du jeu de couleurs.
@@ -156,7 +163,7 @@ class Themes {
   }
 
   set({ id, scheme, options } = {}) {
-    if (!this.dirOf(id)) throw new Error('Thème introuvable');
+    if (!this.dirOf(id)) throw new Error(tr('themeErr.notFound'));
     const prev = this.getPrefs() || {};
     const sameTheme = prev.theme === id;
     this.setPrefs({
@@ -194,14 +201,14 @@ class Themes {
     const manifestEntry = entries
       .filter((e) => /(^|\/)theme\.json$/.test(e.name))
       .sort((a, b) => a.name.split('/').length - b.name.split('/').length)[0];
-    if (!manifestEntry) throw new Error('Pas de theme.json dans l’archive');
+    if (!manifestEntry) throw new Error(tr('themeErr.noJson'));
     const prefix = manifestEntry.name.slice(0, -'theme.json'.length);
     let manifest;
-    try { manifest = JSON.parse(manifestEntry.data.toString('utf8')); } catch { throw new Error('theme.json illisible'); }
+    try { manifest = JSON.parse(manifestEntry.data.toString('utf8')); } catch { throw new Error(tr('themeErr.badJson')); }
     const id = ID_RE.test(String(manifest.id || '')) ? manifest.id : slug(manifest.name || prefix.replace(/\/$/, '').split('/').pop() || sourceName);
-    if (!ID_RE.test(id)) throw new Error('Identifiant de thème invalide');
-    if (expectedId && id !== expectedId) throw new Error('L’archive ne correspond pas au thème attendu');
-    if (fs.existsSync(path.join(this.builtinDir, id))) throw new Error(`« ${id} » est le nom d’un thème intégré`);
+    if (!ID_RE.test(id)) throw new Error(tr('themeErr.badId'));
+    if (expectedId && id !== expectedId) throw new Error(tr('themeErr.mismatch'));
+    if (fs.existsSync(path.join(this.builtinDir, id))) throw new Error(tr('themeErr.builtin', { id }));
 
     // Extraction dans un dossier temporaire, puis remplacement de l'ancienne version d'un coup
     const tmp = path.join(this.userDir, `.install-${id}-${Date.now()}`);
@@ -217,7 +224,7 @@ class Themes {
         fs.mkdirSync(path.dirname(dest), { recursive: true });
         fs.writeFileSync(dest, e.data);
       }
-      if (!readManifest(tmp, id, false)) throw new Error('theme.json invalide');
+      if (!readManifest(tmp, id, false)) throw new Error(tr('themeErr.invalid'));
       const final = path.join(this.userDir, id);
       const active = (this.getPrefs() || {}).theme === id;
       if (active && this.watcher) { this.watcher.close(); this.watcher = null; } // libère le dossier sous Windows
@@ -237,7 +244,7 @@ class Themes {
   // Dossier d'un thème de la communauté à supprimer ; les intégrés ne se suppriment pas.
   removeDir(id) {
     const found = this.dirOf(id);
-    if (!found || found.builtin) throw new Error('Ce thème ne peut pas être supprimé');
+    if (!found || found.builtin) throw new Error(tr('themeErr.cantRemove'));
     if ((this.getPrefs() || {}).theme === id) this.reset();
     if (this.watcher) { this.watcher.close(); this.watcher = null; }
     return found.dir;
@@ -246,11 +253,11 @@ class Themes {
   // ---------- Catalogue de la communauté (index.json d'un dépôt GitHub public) ----------
   async catalog({ force } = {}) {
     const url = this.catalogUrl ? this.catalogUrl() : '';
-    if (!url) return { url: '', themes: [], error: 'Aucun catalogue configuré' };
+    if (!url) return { url: '', themes: [], error: tr('themeErr.noCatalog') };
     if (!force && this.catalogCache && this.catalogCache.url === url && Date.now() - this.catalogCache.at < CATALOG_TTL) return this.decorate(this.catalogCache);
     const { buf } = await fetchLimited(this.fetch, url, 1024 * 1024);
     let raw;
-    try { raw = JSON.parse(buf.toString('utf8')); } catch { throw new Error('Catalogue illisible'); }
+    try { raw = JSON.parse(buf.toString('utf8')); } catch { throw new Error(tr('themeErr.badCatalog')); }
     const themes = (Array.isArray(raw.themes) ? raw.themes : []).slice(0, 300)
       .filter((t) => t && ID_RE.test(String(t.id || '')) && /^[a-f0-9]{64}$/.test(String(t.sha256 || '')) && typeof t.download === 'string')
       .map((t) => ({
@@ -291,11 +298,11 @@ class Themes {
 
   async installFromCatalog(id) {
     const c = this.catalogCache && this.catalogCache.themes.find((t) => t.id === id);
-    if (!c) throw new Error('Thème absent du catalogue');
-    if (c.apiVersion > API_VERSION) throw new Error('Ce thème demande une version plus récente du launcher');
+    if (!c) throw new Error(tr('themeErr.missing'));
+    if (c.apiVersion > API_VERSION) throw new Error(tr('themeErr.needsNewer'));
     const { buf } = await fetchLimited(this.fetch, c.download, 20 * 1024 * 1024);
     const sum = crypto.createHash('sha256').update(buf).digest('hex');
-    if (sum !== c.sha256) throw new Error('Archive altérée : son empreinte ne correspond pas au catalogue');
+    if (sum !== c.sha256) throw new Error(tr('themeErr.altered'));
     return this.installZip(buf, { expectedId: id });
   }
 

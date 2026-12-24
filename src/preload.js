@@ -4,6 +4,7 @@ const call = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);
 const on = (ch) => (fn) => ipcRenderer.on(ch, (_e, v) => fn(v));
 
 contextBridge.exposeInMainWorld('launcher', {
+  language: () => ipcRenderer.sendSync('i18n:boot'), // langue et format régional, lus par i18n/index.js
   library: call('library'),
   play: call('play'),
   install: call('install'),

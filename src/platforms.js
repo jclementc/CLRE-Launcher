@@ -1,6 +1,7 @@
 // Autres plateformes que Steam/Epic : GOG Galaxy, Ubisoft Connect, EA app, et jeux ajoutés à la main.
 // Les visuels manquants sont cherchés une fois (GOG : API publique GOG ; sinon magasin Steam par nom)
 // puis mis en cache dans art-cache.json.
+const { getLang, steamLang } = require('./i18n');
 const fs = require('fs');
 const path = require('path');
 const { regQuery, safeLoad } = require('./reg');
@@ -95,13 +96,13 @@ function mustRetry(r) {
   if ([403, 429].includes(r.status) || r.status >= 500) throw Object.assign(new Error(`HTTP ${r.status}`), { busy: true });
 }
 async function steamArtByName(name) {
-  const r = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&l=french&cc=FR`);
+  const r = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&l=${steamLang()}&cc=FR`);
   mustRetry(r);
   if (!r.ok) return null;
   const items = ((await r.json()).items || []).filter((i) => i.type === 'app');
   const hit = items.find((i) => norm(i.name) === norm(name)) || items.find((i) => norm(i.name).startsWith(norm(name)));
   if (!hit) return null;
-  const input = { ids: [{ appid: hit.id }], context: { language: 'french', country_code: 'FR' }, data_request: { include_assets: true, include_basic_info: true } };
+  const input = { ids: [{ appid: hit.id }], context: { language: steamLang(), country_code: 'FR' }, data_request: { include_assets: true, include_basic_info: true } };
   const r2 = await fetch(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`);
   mustRetry(r2);
   const item = r2.ok ? (((await r2.json()).response || {}).store_items || [])[0] : null;
@@ -117,7 +118,7 @@ async function steamArtByName(name) {
 }
 
 async function gogArt(id) {
-  const r = await fetch(`https://api.gog.com/v2/games/${id}?locale=fr-FR`);
+  const r = await fetch(`https://api.gog.com/v2/games/${id}?locale=${getLang() === 'fr' ? 'fr-FR' : 'en-US'}`);
   if (r.status !== 403) mustRetry(r);
   if (!r.ok) return null;
   const j = await r.json();

@@ -27,7 +27,7 @@
   --control-strong: var(--osd);
   --text: var(--osd);
   --text-2: rgb(var(--osd-rgb) / 0.7);
-  --muted: rgb(var(--osd-rgb) / 0.5);
+  --muted: rgb(var(--osd-rgb) / 0.66);
   --on-accent: #000000;
   --on-text: #000000;
   --knob: var(--osd);
@@ -65,7 +65,7 @@ h1, h2.section, [data-part="brand"] .wordmark { text-shadow: var(--fringe); }
 h2.section { font-size: 34px; }
 .toolbar h1 { font-size: 46px; font-weight: 400; }
 .spotlight h1, .game-hero h1 { font-size: 72px; }
-.stats .v { font-family: var(--osd-font); font-size: 30px; font-weight: 400; text-shadow: var(--fringe); }
+.stats .v { font-family: var(--osd-font); font-size: 25px; letter-spacing: 0; font-weight: 400; text-shadow: var(--fringe); }
 .stats .k { font-size: 16px; }
 body { font-size: 14px; }
 
@@ -79,7 +79,7 @@ body { font-size: 14px; }
 [data-part="sidebar"] .nav-item.active :is(svg, .count, .plat-ico) { color: #000; }
 [data-part="sidebar"] .nav-item.active::before { content: "▶"; position: absolute; left: 8px; font-size: 13px; animation: vhs-blink 1s steps(1) infinite; }
 [data-part="sidebar"] .count { font-family: var(--osd-font); font-size: 18px; }
-[data-part="nav-collections"] .nav-sec-toggle { font-size: 18px; color: var(--accent); }
+[data-part="nav-collections"] .nav-sec-toggle { font-size: 18px; color: color-mix(in srgb, var(--accent), white 25%); }
 [data-part="week-card"] { border-top: 1px dashed var(--line-strong); }
 [data-part="week-card"] .v { font-family: var(--osd-font); font-size: 40px; font-weight: 400; text-shadow: var(--fringe); }
 @keyframes vhs-blink { 50% { opacity: 0; } }
@@ -152,6 +152,7 @@ select option { background: var(--tape-panel); color: var(--osd); }
   font-family: var(--osd-font); font-size: 22px; letter-spacing: 0.06em; color: var(--osd); text-shadow: var(--fringe), 0 0 6px rgb(0 0 0 / 0.8);
   animation: vhs-sec 60s steps(60) infinite, vhs-min 3600s steps(60) infinite;
 }
+:root[lang="en"].theme-opt-osd body::after { content: "PLAY ▶   SP 0:" counter(vhs-m, decimal-leading-zero) ":" counter(vhs-s, decimal-leading-zero); }
 @keyframes vhs-sec { from { --vhs-s: 0; } to { --vhs-s: 60; } }
 @keyframes vhs-min { from { --vhs-m: 0; } to { --vhs-m: 60; } }
 

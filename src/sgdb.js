@@ -2,6 +2,7 @@
 // Doc : https://www.steamgriddb.com/api/v2
 //
 // La bannière (920×430) vient des « grids » horizontaux, l'arrière-plan des « heroes ».
+const { tr } = require('./i18n');
 const { readJsonSafe, writeJsonAtomic } = require('./fsutil');
 
 const BASE = 'https://www.steamgriddb.com/api/v2';
@@ -31,17 +32,17 @@ class SteamGridDb {
 
   async _get(route, params = {}, keyOverride = '') {
     const key = keyOverride || this.getKey();
-    if (!key) throw new Error('Ajoute ta clé API SteamGridDB dans Réglages › Général');
+    if (!key) throw new Error(tr('art.needKey'));
     const q = new URLSearchParams({ nsfw: this.getNsfw() ? 'any' : 'false', humor: 'false', ...params }).toString();
     let r;
     try {
       r = await fetch(`${BASE}${route}${q ? '?' + q : ''}`, { headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'CLRE-Launcher' }, signal: AbortSignal.timeout(20000) });
-    } catch { throw new Error('SteamGridDB est injoignable (hors ligne ?)'); }
-    if (r.status === 401 || r.status === 403) throw new Error('Clé API SteamGridDB refusée : vérifie-la dans les réglages');
+    } catch { throw new Error(tr('sgdbErr.down')); }
+    if (r.status === 401 || r.status === 403) throw new Error(tr('sgdbErr.badKey'));
     if (r.status === 404) return null;
-    if (r.status === 429) throw new Error('Trop de requêtes vers SteamGridDB, réessaie dans un instant');
+    if (r.status === 429) throw new Error(tr('sgdbErr.busy'));
     const j = await r.json().catch(() => null);
-    if (!r.ok || !j || j.success === false) throw new Error((j && j.errors && j.errors[0]) || `SteamGridDB a répondu ${r.status}`);
+    if (!r.ok || !j || j.success === false) throw new Error((j && j.errors && j.errors[0]) || tr('sgdbErr.status', { status: r.status }));
     return j.data;
   }
 
@@ -61,7 +62,7 @@ class SteamGridDb {
     const appid = g.store === 'steam' ? g.appid : g.steamAppId;
     if (appid) { const d = await this._get(`/games/steam/${appid}`); if (d) found = { id: d.id, name: d.name }; }
     if (!found) { const d = await this._get('/search/autocomplete/' + encodeURIComponent(g.originalName || g.name)); if (d && d[0]) found = { id: d[0].id, name: d[0].name }; }
-    if (!found) throw new Error(`« ${g.originalName || g.name} » est introuvable sur SteamGridDB`);
+    if (!found) throw new Error(tr('sgdbErr.notFound', { name: g.originalName || g.name }));
     return found;
   }
 
@@ -73,7 +74,7 @@ class SteamGridDb {
   // Visuels proposés pour un type, du plus populaire au moins populaire (ordre de l'API)
   async options(g, type, page = 0) {
     const kind = KINDS[type];
-    if (!kind) throw new Error('Type de visuel inconnu');
+    if (!kind) throw new Error(tr('err.badArt'));
     const game = await this.resolve(g);
     this.remember(g.key, game);
     const data = (await this._get(`/${kind.path}/game/${game.id}`, { ...kind.params, page: String(page) })) || [];

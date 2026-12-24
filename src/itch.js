@@ -6,6 +6,7 @@
 // Windows (safeStorage), comme le jeton GOG, et ne passe jamais côté interface.
 //
 // L'installation se fait par l'app itch (itch://games/<id>) ; sans l'app, la page du jeu s'ouvre.
+const { tr } = require('./i18n');
 const fs = require('fs');
 const path = require('path');
 const { safeStorage } = require('electron');
@@ -55,25 +56,25 @@ class ItchAccount {
   }
 
   async api(route, key = this.auth && this.auth.key) {
-    if (!key) throw Object.assign(new Error('Connecte ton compte itch.io dans les réglages'), { code: 'nologin' });
+    if (!key) throw Object.assign(new Error(tr('itchErr.needAccount')), { code: 'nologin' });
     let r;
     try {
       r = await fetch(API + route, { headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'CLRE-Launcher' }, signal: AbortSignal.timeout(20000) });
-    } catch { throw new Error('itch.io est injoignable (hors ligne ?)'); }
+    } catch { throw new Error(tr('itchErr.down')); }
     const j = await r.json().catch(() => null);
     // Un 403 sans réponse JSON vient d'un pare-feu ou d'un proxy, pas de la clé : on ne la jette pas pour ça
     if (r.status === 401 || (r.status === 403 && j && j.errors) || (j && Array.isArray(j.errors) && j.errors.some((e) => /invalid key|unauthorized/i.test(e)))) {
-      throw Object.assign(new Error('Clé API itch.io refusée : vérifie-la ou crée-en une nouvelle'), { code: 'badkey' });
+      throw Object.assign(new Error(tr('itchErr.badKey')), { code: 'badkey' });
     }
-    if (r.status === 429) throw new Error('Trop de requêtes vers itch.io, réessaie dans un instant');
-    if (!r.ok || !j || (Array.isArray(j.errors) && j.errors.length)) throw new Error((j && j.errors && j.errors[0]) || `itch.io a répondu ${r.status}`);
+    if (r.status === 429) throw new Error(tr('itchErr.busy'));
+    if (!r.ok || !j || (Array.isArray(j.errors) && j.errors.length)) throw new Error((j && j.errors && j.errors[0]) || tr('itchErr.status', { status: r.status }));
     return j;
   }
 
   // Vérifie la clé avec le profil, puis l'enregistre
   async connect(key) {
     key = String(key || '').trim();
-    if (!/^[\w-]{20,200}$/.test(key)) throw new Error('Ça ne ressemble pas à une clé API itch.io');
+    if (!/^[\w-]{20,200}$/.test(key)) throw new Error(tr('itchErr.notKey'));
     const j = await this.api('/profile', key);
     const u = (j && j.user) || {};
     await this.writeAuth({ key, username: u.display_name || u.username || '' });
@@ -144,7 +145,7 @@ class ItchAccount {
         if (!g || !g.id || byId.has(String(g.id)) || !isPlayable(g)) continue;
         byId.set(String(g.id), {
           id: String(g.id),
-          title: String(g.title || '').trim() || `Jeu itch.io ${g.id}`,
+          title: String(g.title || '').trim() || tr('itchErr.gameId', { id: g.id }),
           url: /^https:\/\/[\w-]+\.itch\.io\//i.test(g.url || '') ? g.url : '',
           cover: /^https:\/\/[\w.-]+\.itch\.zone\//i.test(g.cover_url || '') ? g.cover_url : '',
           developer: (g.user && (g.user.display_name || g.user.username)) || '',

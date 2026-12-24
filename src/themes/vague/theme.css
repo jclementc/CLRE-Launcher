@@ -18,7 +18,7 @@
   --control-strong: rgb(255 255 255 / 0.28);
   --text: #ffffff;
   --text-2: rgb(255 255 255 / 0.72);
-  --muted: rgb(255 255 255 / 0.5);
+  --muted: rgb(255 255 255 / 0.62);
   --accent: #ffffff;
   --on-accent: #0a1430;
   --on-text: #0a1430;
@@ -191,6 +191,7 @@ body.couch [data-part="app"] { grid-template-rows: minmax(0, 1fr); grid-template
   content: "Plus"; position: absolute; inset: 0; direction: ltr; padding-top: 42px; text-align: center;
   font-size: 12px; color: var(--text); opacity: 0.6; transition: opacity 200ms var(--ease);
 }
+:root[lang="en"] [data-part="nav-collections"]::before { content: "More"; }
 [data-part="nav-collections"]::after {
   content: "•••"; position: absolute; left: 0; right: 0; top: 10px; direction: ltr; text-align: center; font-size: 20px; letter-spacing: 2px; color: var(--text); opacity: 0.6;
 }
@@ -223,3 +224,10 @@ body.couch [data-part="app"] { grid-template-rows: minmax(0, 1fr); grid-template
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
 [data-part="nav-collections"] > .nav-sec .nav-sec-body .nav-item .label { font-size: 14px !important; }
+
+/* Barre du haut sur une image : fond plus dense, le raccourci « Ctrl K » reste lisible */
+.topbar.over-hero:not(.material) :is(.segmented, .search) { background: rgb(var(--bg-rgb) / 0.7) !important; }
+.search kbd { color: #ffffff; }
+
+/* « Retour » se lit sur toutes les images */
+.game-hero .back { background: rgb(0 0 0 / 0.55); color: #ffffff; }

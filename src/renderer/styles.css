@@ -686,6 +686,7 @@ select option, select optgroup { background: var(--card); color: var(--text); }
 }
 :root[data-color-scheme='light'] :is(.spotlight, .game-hero) :is(img.bg, video, .shade) { -webkit-mask-image: none; mask-image: none; }
 :root[data-color-scheme='light'] :is(.spotlight, .game-hero) :is(h1, .kicker, p, .meta-row, .meta-row span) { color: #ffffff; }
+:root[data-color-scheme='light'] .game-hero .back { background: rgb(0 0 0 / 0.55); color: #ffffff; }
 
 /* Image horizontale du jeu : cachée (et donc pas chargée) sauf pour les thèmes en tuiles larges */
 .cover .art-wide { display: none; }
