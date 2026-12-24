@@ -232,7 +232,7 @@ VIEWS.showcase = () => {
       <span class="sc-rank">${i + 1}</span><img src="${esc(a.icon)}" alt="" loading="lazy">
       <span class="sc-body"><span class="t">${esc(a.name)}</span><span class="s">${esc(a.game)}${a.t ? ` · ${fmtDay(a.t * 1000, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</span></span>
       <span class="sc-pct"><b>${pct(a.global)}</b><small>${tr('showcase.ofPlayers')}</small></span></button>`).join('')}</div></section>
-    ${s.rarest.length > 10 ? `<section class="stack"><h2 class="section">${tr('showcase.alsoRare')}</h2><div class="ach-list">${s.rarest.slice(10).map((a) => `<div class="ach"><img src="${esc(a.icon)}" alt="" loading="lazy"><div class="info"><span class="t">${esc(a.name)}</span><span class="s">${esc(a.game)}</span></div><span class="m">${pct(a.global)} %</span></div>`).join('')}</div></section>` : ''}`;
+    ${s.rarest.length > 10 ? `<section class="stack"><h2 class="section">${tr('showcase.alsoRare')}</h2><div class="ach-list">${s.rarest.slice(10).map((a) => `<div class="ach"><img src="${esc(a.icon)}" alt="" loading="lazy"><div class="info"><span class="t">${esc(a.name)}</span><span class="s">${esc(a.game)}</span></div><span class="m">${pct(a.global)}</span></div>`).join('')}</div></section>` : ''}`;
 };
 
 // ---------- Sidebar ----------

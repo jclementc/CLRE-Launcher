@@ -73,7 +73,7 @@ const platIcon = (store, size = 16) => `<svg class="plat-ico" width="${size}" he
 const platBadge = (g) => `<span class="plat-badge" title="${esc(storeOf(g))}">${platIcon(g.store || 'steam', 14)}</span>`;
 const achPct = (g) => (g.ach && g.ach.total ? g.ach.done / g.ach.total : -1);
 const TROPHY = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.5 4M17 6h2.5a2.5 2.5 0 0 1-2.5 4M12 14v3.5M8.5 20h7"/></svg>';
-const achBadge = (g) => (g.ach && g.ach.done ? `<span class="ach-badge ${g.ach.done === g.ach.total ? 'full' : ''}" title="${tr('common.achOf', { n: g.ach.done, total: g.ach.total })}">${TROPHY}${g.ach.done * 100 < g.ach.total ? '< 1' : Math.floor((g.ach.done / g.ach.total) * 100)} %</span>` : '');
+const achBadge = (g) => (g.ach && g.ach.done ? `<span class="ach-badge ${g.ach.done === g.ach.total ? 'full' : ''}" title="${tr('common.achOf', { n: g.ach.done, total: g.ach.total })}">${TROPHY}${fmtPct(g.ach.done * 100 < g.ach.total ? '< 1' : Math.floor((g.ach.done / g.ach.total) * 100))}</span>` : '');
 const isRunning = (g) => state.running.includes(g.key);
 // Epic n'enregistre pas le temps de jeu : on ne compte que ce que le launcher a mesuré.
 const playtimeLabel = (g) => (g.store === 'epic' && !g.playtime ? tr('common.notTracked') : fmtPlaytime(g.playtime));

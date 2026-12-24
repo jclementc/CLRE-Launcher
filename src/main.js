@@ -321,11 +321,9 @@ async function sync(fresh) {
   lib.tagNames = tags.shown(tagLang);
   const missing = tags.apply(all);
   (async () => {
-    const count = () => Object.keys(tags.names.map).length + Object.keys(tags.shown(tagLang)).length;
-    const before = count();
-    await tags.loadNames(tagLang);
+    const changed = await tags.loadNames(tagLang);
     const more = missing.length ? await tags.fetchMissing(missing) : false;
-    if ((more || count() !== before) && win) win.webContents.send('library-changed');
+    if ((more || changed) && win) win.webContents.send('library-changed');
   })();
   resolveArt(others, artCache).then((changed) => {
     if (!changed) return;

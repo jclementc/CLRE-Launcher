@@ -23,10 +23,12 @@ class Tags {
   }
   // Noms à afficher ; en attendant la liste de cette langue, les noms français
   shown(lang) { const m = this.read(lang).map; return Object.keys(m).length ? m : this.names.map; }
+  // Renvoie true si des noms ont changé. On compare les listes, pas leur taille : il y a autant de tags en français qu'en anglais.
   async loadNames(lang = 'fr') {
+    const keys = this.names.map, shown = this.shown(lang);
     for (const l of new Set(['fr', lang])) await this.loadList(l);
     this.names = this.read('fr');
-    return this.shown(lang);
+    return this.names.map !== keys || this.shown(lang) !== shown;
   }
   async loadList(lang) {
     const have = this.read(lang);

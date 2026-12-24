@@ -79,3 +79,24 @@ test('les thèmes intégrés ont leurs textes en anglais', () => {
     assert.deepEqual(Object.keys(e.schemes || {}), Object.keys(t.schemes || {}).filter((n) => n !== 'default'), `${id} : couleurs`);
   }
 });
+
+// Il y a autant de tags en français qu'en anglais : c'est le contenu qui doit déclencher l'affichage, pas le nombre.
+test('tags : la première liste anglaise téléchargée est signalée, puis plus rien', async (t) => {
+  const os = require('os');
+  const { Tags } = require('../src/tags');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clre-tags-'));
+  const realFetch = global.fetch;
+  t.after(() => { global.fetch = realFetch; fs.rmSync(dir, { recursive: true, force: true }); });
+  fs.writeFileSync(path.join(dir, 'tag-names.json'), JSON.stringify({ t: Date.now() / 1000, map: { 1: 'Bac à sable' } }));
+  const tags = new Tags(path.join(dir, 'tag-names.json'), path.join(dir, 'tags-cache.json'));
+
+  global.fetch = async () => { throw new Error('hors ligne'); };
+  assert.equal(await tags.loadNames('en'), false);
+  assert.equal(tags.shown('en')[1], 'Bac à sable'); // en attendant, les noms français
+
+  global.fetch = async () => ({ ok: true, json: async () => [{ tagid: 1, name: 'Sandbox' }] });
+  assert.equal(await tags.loadNames('en'), true);
+  assert.equal(tags.shown('en')[1], 'Sandbox');
+  assert.equal(tags.names.map[1], 'Bac à sable'); // sert toujours à reconnaître les genres
+  assert.equal(await tags.loadNames('en'), false);
+});
