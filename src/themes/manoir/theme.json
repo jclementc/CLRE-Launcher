@@ -1,0 +1,43 @@
+{
+  "id": "manoir",
+  "name": "Manoir",
+  "author": "CLRE",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Survie dans un vieux manoir : papier peint fané, clair de lune, jaquettes en cases d'inventaire, fiches tapées à la machine et un pouls qui s'emballe quand tu joues.",
+  "colorScheme": "dark",
+  "schemes": {
+    "Manoir": {
+      "--bg-rgb": "14 17 14", "--card-rgb": "26 30 25", "--raised-rgb": "38 43 36", "--popover-rgb": "21 25 20", "--glass-rgb": "8 10 8",
+      "--accent": "#ea7466", "--accent-rgb": "234 116 102", "--blood": "#981b1d",
+      "--wall-1": "#232c23", "--wall-2": "#101410", "--motif": "#3b4a39", "--wood": "#2a1c14", "--wood-line": "#4d3525", "--moon": "#a9c4c9", "--lamp-rgb": "214 142 66"
+    },
+    "Commissariat": {
+      "--bg-rgb": "14 18 24", "--card-rgb": "26 32 41", "--raised-rgb": "38 46 57", "--popover-rgb": "20 26 34", "--glass-rgb": "8 11 15",
+      "--accent": "#7fb4e6", "--accent-rgb": "127 180 230", "--blood": "#1f5385",
+      "--wall-1": "#26303c", "--wall-2": "#0f141b", "--motif": "#354354", "--wood": "#1d222a", "--wood-line": "#3b4756", "--moon": "#a8c4e4", "--lamp-rgb": "120 160 210"
+    },
+    "Village": {
+      "--bg-rgb": "22 18 15", "--card-rgb": "37 31 26", "--raised-rgb": "51 43 36", "--popover-rgb": "31 26 21", "--glass-rgb": "13 10 8",
+      "--accent": "#dcae5a", "--accent-rgb": "220 174 90", "--blood": "#7d4a12",
+      "--wall-1": "#3a3028", "--wall-2": "#191410", "--motif": "#54463a", "--wood": "#2c2018", "--wood-line": "#58422f", "--moon": "#d9d4c4", "--lamp-rgb": "232 160 70"
+    },
+    "Laboratoire": {
+      "--bg-rgb": "10 20 20", "--card-rgb": "19 35 35", "--raised-rgb": "29 50 50", "--popover-rgb": "15 29 29", "--glass-rgb": "5 11 11",
+      "--accent": "#8fe06a", "--accent-rgb": "143 224 106", "--blood": "#2a6a22",
+      "--wall-1": "#17302f", "--wall-2": "#081414", "--motif": "#1f4442", "--wood": "#122222", "--wood-line": "#2b4d4b", "--moon": "#9fe0c4", "--lamp-rgb": "110 210 120"
+    }
+  },
+  "options": [
+    { "id": "scene", "type": "toggle", "label": "Papier peint et clair de lune en fond", "default": true },
+    { "id": "pulse", "type": "toggle", "label": "Pouls dans le menu", "default": true }
+  ],
+  "translations": {
+    "en": {
+      "name": "Mansion",
+      "description": "Survival in an old mansion: faded wallpaper, moonlight, covers as inventory slots, typewritten files and a pulse that races while you play.",
+      "options": { "scene": "Wallpaper and moonlight in the background", "pulse": "Pulse in the menu" },
+      "schemes": { "Manoir": "Mansion", "Commissariat": "Police station", "Village": "Village", "Laboratoire": "Laboratory" }
+    }
+  }
+}

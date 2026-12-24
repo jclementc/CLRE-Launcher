@@ -1,0 +1,179 @@
+/* Manoir — survie dans une vieille demeure, pour CLRE-Launcher (apiVersion 1).
+   Un mur au papier peint fané, la lumière de la lune à travers une fenêtre, une lampe chaude dans un coin.
+   Les jeux sont rangés dans les cases d'un inventaire, les chiffres tapés sur une feuille de papier.
+   Les décors sont des SVG du thème utilisés comme masques : ils suivent le jeu de couleurs.
+   Inspiré du genre (jeux d'horreur et de survie) : aucun logo, nom ni image d'un jeu existant. */
+@import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IM+Fell+DW+Pica&family=Roboto+Condensed:wght@400;500;600;700&display=swap');
+
+:root {
+  --sans: 'Roboto Condensed', 'Segoe UI', sans-serif;
+  --serif: 'IM Fell DW Pica', Georgia, serif;
+  --typed: 'Courier Prime', 'Courier New', monospace;
+  --fg-rgb: 236 230 214;
+  --shade-rgb: 0 0 0;
+  --on-art-rgb: 240 235 222;
+  --brand-rgb: var(--accent-rgb);
+  --sidebar: transparent;
+  --surface-2: rgb(var(--card-rgb));
+  --control: rgb(var(--raised-rgb));
+  --control-strong: var(--blood);
+  --text: #ece6d6;
+  --text-2: #c3bca9;
+  --muted: #aca592;
+  --on-accent: #140808;
+  --on-text: #14110c;
+  --positive: #8fc77a;
+  --paper: #d6caa9;
+  --ink: #231c12;
+  --ink-2: #4b3f2b;
+  --line: rgb(var(--fg-rgb) / 0.14);
+  --line-strong: rgb(var(--fg-rgb) / 0.3);
+  --material: rgb(var(--bg-rgb) / 0.95);
+  --blur: none;
+  --panel: rgb(var(--bg-rgb) / 0.84);
+  --art-fallback: linear-gradient(160deg, rgb(var(--raised-rgb)), rgb(var(--glass-rgb)));
+  --art-fallback-flat: linear-gradient(160deg, rgb(var(--raised-rgb)), rgb(var(--glass-rgb)));
+  --btn-primary: var(--blood);
+  --btn-primary-hover: color-mix(in srgb, var(--blood), white 9%);
+  --btn-primary-press: color-mix(in srgb, var(--blood), black 20%);
+  --btn-primary-edge: transparent;
+  --radius-cover: 1px;
+  --radius-tile: 2px;
+  --boiserie: 24vh;
+}
+* { border-radius: 0; }
+
+/* ── Le mur : dégradé et boiserie sur <html>, motif et lumière sur <body> ── */
+html { background: radial-gradient(ellipse 70% 90% at 62% 30%, var(--wall-1), var(--wall-2) 85%); }
+:root.theme-opt-scene {
+  background:
+    linear-gradient(0deg, color-mix(in srgb, var(--wood), black 45%), var(--wood) var(--boiserie), transparent var(--boiserie)),
+    radial-gradient(ellipse 70% 90% at 62% 30%, var(--wall-1), var(--wall-2) 85%);
+}
+body { background: transparent; color: var(--text); }
+.content::before { display: none; }
+:is([data-part="app"], [data-part="content"]) { background: transparent; }
+:root.theme-opt-scene body::before, :root.theme-opt-scene body::after,
+:root.theme-opt-scene [data-part="app"]::before, :root.theme-opt-scene [data-part="app"]::after { content: ''; position: fixed; z-index: -1; pointer-events: none; }
+:root.theme-opt-scene body::before {
+  inset: 0 0 var(--boiserie) 0; background: var(--motif); opacity: 0.5;
+  -webkit-mask: url('papier-peint.svg') 50% 0 / 96px 160px repeat; mask: url('papier-peint.svg') 50% 0 / 96px 160px repeat;
+}
+:root.theme-opt-scene [data-part="app"]::before {
+  left: 0; right: 0; bottom: 0; height: var(--boiserie); background: var(--wood-line);
+  -webkit-mask: url('boiserie.svg') 50% 0 / auto 100% repeat-x; mask: url('boiserie.svg') 50% 0 / auto 100% repeat-x;
+}
+/* Clair de lune, couché sur le mur */
+:root.theme-opt-scene body::after {
+  right: 7vw; top: 0; width: 66vh; height: 92vh; background: linear-gradient(200deg, var(--moon), transparent 95%); opacity: 0.2; filter: blur(1.5px);
+  -webkit-mask: url('fenetre.svg') 50% 0 / contain no-repeat; mask: url('fenetre.svg') 50% 0 / contain no-repeat;
+}
+/* Lampe à pétrole, en bas à gauche ; elle vacille de temps en temps */
+:root.theme-opt-scene [data-part="app"]::after {
+  left: 4vw; bottom: -12vh; width: 80vh; height: 80vh; background: radial-gradient(circle, rgb(var(--lamp-rgb) / 0.24), transparent 68%);
+  animation: manoir-lampe 7s linear infinite;
+}
+@keyframes manoir-lampe { 0%, 61%, 66%, 100% { opacity: 1; } 63% { opacity: 0.62; } 64.5% { opacity: 0.9; } 65.2% { opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) { :root.theme-opt-scene [data-part="app"]::after { animation: none; } }
+
+/* ── Typo : titres en caractères de livre ancien ── */
+h1, h2.section, .modal h2, .prefs-head h2 { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
+.toolbar h1 { font-size: 46px; line-height: 1.1; }
+h2.section { font-size: 28px; line-height: 1.2; }
+:is(.spotlight, .game-hero, .shop-hero .spotlight) h1 { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
+[data-part="brand"] .wordmark, [data-part="brand"] .wordmark b { font-family: var(--serif); font-weight: 400; font-size: 18px; letter-spacing: 0; color: var(--text); }
+
+/* ── Menu : plaque sombre, entrée choisie soulignée de sang ── */
+[data-part="sidebar"] { background: rgb(var(--glass-rgb) / 0.8) !important; box-shadow: inset -1px 0 0 var(--line) !important; }
+[data-part="sidebar"] .nav-item, .prefs-cats button, .prefs-me, :is([data-part="tile"], [data-part="resume-card"], .group, .stats, .list, .dl-item, .dl-sched, .dl-empty, .dl-hero) { border-radius: 0 !important; }
+[data-part="sidebar"] .nav-item { height: 34px; font-weight: 500; font-size: 15px; color: var(--text-2); background: transparent; box-shadow: none !important; }
+[data-part="sidebar"] .nav-item:hover { color: var(--text); background: rgb(var(--fg-rgb) / 0.06); }
+[data-part="sidebar"] .nav-item.active { color: #ffffff; background: linear-gradient(90deg, var(--blood), color-mix(in srgb, var(--blood), transparent 88%)) !important; }
+[data-part="sidebar"] .nav-item.active :is(svg, .count, .plat-ico) { color: #ffffff; }
+[data-part="nav-collections"] .nav-sec { border-top: 1px solid var(--line); padding-top: 4px; }
+[data-part="nav-collections"] .nav-sec-toggle { font-family: var(--serif); font-size: 16px; font-weight: 400; color: var(--text); }
+[data-part="week-card"] { background: transparent; border-top: 1px solid var(--line); }
+[data-part="week-card"] .v { font-family: var(--typed); font-weight: 700; font-size: 24px; letter-spacing: 0; }
+
+/* Le pouls (option) : vert et calme au repos, rouge et rapide quand un jeu tourne */
+:root.theme-opt-pulse [data-part="week-card"] { --pulse: #8fc77a; }
+:root.theme-opt-pulse [data-part="week-card"]::before {
+  content: ''; order: -2; height: 34px; background: var(--pulse);
+  -webkit-mask: url('pouls.svg') 0 50% / 170px 34px repeat-x, linear-gradient(90deg, transparent, #000 75%, transparent); -webkit-mask-composite: source-in;
+  mask: url('pouls.svg') 0 50% / 170px 34px repeat-x intersect, linear-gradient(90deg, transparent, #000 75%, transparent);
+  animation: manoir-pouls 3.2s linear infinite;
+}
+:root.theme-opt-pulse [data-part="week-card"]::after { content: 'État : stable'; order: -1; margin-bottom: 8px; font-family: var(--typed); font-size: 13px; color: var(--pulse); }
+:root.theme-opt-pulse[lang="en"] [data-part="week-card"]::after { content: 'Condition: stable'; }
+:root.theme-opt-pulse body:has(.lamp.live, .btn-running) [data-part="week-card"] { --pulse: #f0776c; }
+:root.theme-opt-pulse body:has(.lamp.live, .btn-running) [data-part="week-card"]::before { animation-duration: 1.1s; }
+:root.theme-opt-pulse body:has(.lamp.live, .btn-running) [data-part="week-card"]::after { content: 'État : danger'; }
+:root.theme-opt-pulse[lang="en"] body:has(.lamp.live, .btn-running) [data-part="week-card"]::after { content: 'Condition: danger'; }
+@keyframes manoir-pouls { to { -webkit-mask-position: -170px 50%, 0 0; mask-position: -170px 50%, 0 0; } }
+@media (prefers-reduced-motion: reduce) { :root.theme-opt-pulse [data-part="week-card"]::before { animation: none; } }
+
+/* ── Barre du haut et boutons : cadres fins, angles droits ── */
+.segmented, .seg-chips, .search { background: var(--panel) !important; box-shadow: inset 0 0 0 1px var(--line-strong) !important; border-radius: 0 !important; }
+.segmented button, .seg-chips button { border-radius: 0 !important; color: var(--text-2); font-weight: 500; }
+.segmented button.active, .seg-chips button.on { background: var(--blood) !important; color: #ffffff !important; box-shadow: none !important; }
+.search:focus-within { box-shadow: inset 0 0 0 1px var(--accent) !important; }
+:is(.btn, .chip, .icon-btn, .select, .filter select, .tag-toggle, .field select, .filter-more-btn) { border-radius: 0 !important; font-weight: 600; }
+:is(.btn-glass, .btn-ghost, .icon-btn, .chip:not(.on), .select, .filter select, .tag-toggle:not(.on), .filter-more-btn) { background-color: var(--panel) !important; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong) !important; }
+:is(.btn-glass, .btn-ghost, .icon-btn, .chip:not(.on), .select, .filter select, .tag-toggle:not(.on), .filter-more-btn):hover { background-color: rgb(var(--raised-rgb)) !important; box-shadow: inset 0 0 0 1px var(--text) !important; }
+.btn-primary, .btn-light, .cover .quick { border-radius: 0 !important; background: var(--btn-primary) !important; color: #ffffff !important; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18) !important; }
+.btn-primary:hover, .btn-light:hover, .cover .quick:hover { background: var(--btn-primary-hover) !important; }
+.btn-primary:active, .btn-light:active { background: var(--btn-primary-press) !important; }
+:is(.chip, .tag-toggle).on { background: var(--blood) !important; color: #ffffff !important; }
+.avatar { border-radius: 0 !important; background: var(--paper) !important; color: var(--ink) !important; font-family: var(--typed); }
+
+/* ── Jaquettes : cases d'inventaire, repères aux quatre coins quand on les vise ── */
+[data-part="cover"] { overflow: visible; background: rgb(var(--glass-rgb)); box-shadow: 0 0 0 1px var(--line-strong), 0 0 0 5px rgb(var(--glass-rgb) / 0.8), 0 0 0 6px var(--line) !important; transform: none !important; }
+[data-part="cover"]::after {
+  content: ''; position: absolute; inset: -6px; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 120ms var(--ease); --c: linear-gradient(var(--accent), var(--accent));
+  background: var(--c) 0 0 / 22px 3px, var(--c) 0 0 / 3px 22px, var(--c) 100% 0 / 22px 3px, var(--c) 100% 0 / 3px 22px, var(--c) 0 100% / 22px 3px, var(--c) 0 100% / 3px 22px, var(--c) 100% 100% / 22px 3px, var(--c) 100% 100% / 3px 22px;
+  background-repeat: no-repeat;
+}
+[data-part="game-card"]:is(:hover, :focus-visible) [data-part="cover"]::after { opacity: 1; }
+[data-part="game-card"]:focus-visible { outline: none; }
+[data-part="game-card"] { gap: 13px; }
+[data-part="game-card"] .t { font-weight: 600; font-size: 14px; }
+[data-part="game-card"] :is(.t, .s), .toolbar h1, h2.section, .section-sub, .sub { text-shadow: 0 1px 3px rgb(0 0 0 / 0.7); }
+:is([data-part="tile"], [data-part="resume-card"], .group, .dl-item, .dl-sched, .dl-empty, .dl-hero) { background: var(--panel) !important; box-shadow: inset 0 0 0 1px var(--line) !important; }
+.dl-sched .dl-item { background: transparent !important; box-shadow: none !important; }
+
+/* ── La feuille tapée à la machine : chiffres de la fiche et messages ── */
+.stats { --text: var(--ink); --text-2: var(--ink-2); --muted: var(--ink-2); --line: rgb(35 28 18 / 0.25); padding: 18px 22px; color: var(--ink); background: radial-gradient(ellipse at 88% 110%, rgb(110 78 34 / 0.3), transparent 45%), linear-gradient(178deg, #ddd2b4, var(--paper)) !important; box-shadow: 0 10px 24px rgb(0 0 0 / 0.55) !important; }
+.stats :is(.k, .v, .sub) { font-family: var(--typed); letter-spacing: 0; text-shadow: none; }
+.stats div { padding: 4px 14px; }
+.stats .v { font-weight: 700; font-size: 19px; }
+.stats :is(.v, .sub) { white-space: normal; }
+.toast, .toast-undo { border-radius: 0 !important; background: var(--paper) !important; color: var(--ink) !important; font-family: var(--typed); font-weight: 700; box-shadow: 0 10px 26px rgb(0 0 0 / 0.6) !important; }
+.toast-undo button { border-radius: 0 !important; background: var(--ink) !important; color: var(--paper) !important; }
+
+/* ── Bannières : l'image disparaît dans le noir ── */
+:is(.spotlight, .game-hero, .spotlight-frame) { background: transparent !important; box-shadow: none !important; }
+:is(.spotlight, .game-hero) :is(.bg, video, .shade) { -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent 100%); mask-image: linear-gradient(180deg, #000 82%, transparent 100%); }
+.spotlight .shade, .game-hero .shade { background: linear-gradient(0deg, rgb(var(--bg-rgb)) 0%, rgb(var(--bg-rgb) / 0.66) 26%, transparent 60%), linear-gradient(90deg, rgb(var(--glass-rgb) / 0.82), transparent 58%), radial-gradient(ellipse 90% 90% at 60% 40%, transparent 55%, rgb(0 0 0 / 0.55)); }
+:is(.spotlight, .game-hero) .kicker { font-family: var(--typed); text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
+.hero-price s { color: rgb(var(--on-art-rgb) / 0.8); }
+
+/* ── Fenêtres et menus ── */
+.modal { border-radius: 0 !important; background: rgb(var(--bg-rgb)) !important; box-shadow: 0 0 0 1px var(--line-strong), 0 0 0 6px rgb(var(--glass-rgb) / 0.85), 0 0 0 7px var(--line), 0 30px 80px #000 !important; }
+.modal .group { background: rgb(var(--card-rgb)) !important; }
+.prefs-side { background: rgb(var(--glass-rgb)) !important; }
+.prefs-cats button.on, .prefs-me.on { background: var(--blood) !important; color: #ffffff !important; }
+.prefs-cats button.on svg { color: #ffffff; }
+.ctx-menu, .inbox { border-radius: 0 !important; background: rgb(var(--popover-rgb)) !important; box-shadow: 0 0 0 1px var(--line-strong), 0 16px 36px rgb(0 0 0 / 0.7) !important; }
+.ctx-menu button { border-radius: 0 !important; }
+.ctx-menu button:hover { background: var(--blood) !important; color: #ffffff !important; }
+:is(.row-switch, .home-toggles) input[type="checkbox"] { border-radius: 0 !important; }
+:is(.row-switch, .home-toggles) input[type="checkbox"]::after { border-radius: 0 !important; }
+:is(.row-switch, .home-toggles) input[type="checkbox"]:checked { background: var(--blood) !important; }
+.hl-row .bar span, .cover-dl div { background: var(--accent); }
+select option { background: rgb(var(--card-rgb)); color: var(--text); }
+::-webkit-scrollbar-thumb { background: rgb(var(--fg-rgb) / 0.28); border-radius: 0; }
+
+/* Barre réduite aux icônes : une section sans icône visible n'y laisserait qu'un trait vide */
+@media (max-width: 1100px) {
+  [data-part="nav-collections"] .nav-sec:not(.open), [data-part="nav-collections"] .nav-sec:not(:has(.nav-item:not(.small))) { display: none; }
+}
