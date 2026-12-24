@@ -891,6 +891,9 @@ function createWindow() {
   win.on('close', (e) => {
     if (!quitting && system().closeToTray) { e.preventDefault(); win.hide(); }
   });
+  // Fenêtre vraiment fermée (option « garder dans la barre des tâches » décochée) : on quitte.
+  // Sans ça, l'app continuait sans fenêtre et le relevé des téléchargements plantait (« Object has been destroyed »).
+  win.on('closed', () => { win = null; app.quit(); });
   setInterval(pollRunningSafe, POLL_MS);
   setInterval(pollDownloads, 3000);
 }
