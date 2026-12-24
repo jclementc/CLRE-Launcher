@@ -33,7 +33,7 @@ Le launcher trouve tout seul les jeux de chaque plateforme installée sur ton PC
 - **Récap et story** de ta semaine, de ton mois ou de ton année, exportable en vidéo.
 - **Performances** de chaque session : processeur, carte graphique, FPS.
 - **Mode canapé** jouable à la manette.
-- **19 thèmes**, et tu peux [créer les tiens](THEMES.md).
+- **20 thèmes**, et tu peux [créer les tiens](THEMES.md).
 - **En français ou en anglais**, selon la langue de Windows ou ton choix.
 
 <table>
@@ -51,7 +51,7 @@ Le launcher trouve tout seul les jeux de chaque plateforme installée sur ton PC
 </tr>
 </table>
 
-<img src="docs/screens/themes.jpg" alt="Neuf des dix-neuf thèmes">
+<img src="docs/screens/themes.jpg" alt="Neuf des vingt thèmes">
 
 ## Tes données restent chez toi
 

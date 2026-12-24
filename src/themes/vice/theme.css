@@ -1,0 +1,148 @@
+/* Vice — coucher de soleil sur le front de mer, pour CLRE-Launcher (apiVersion 1).
+   Ciel rose et corail, soleil posé sur l'eau, hôtels art déco, palmiers au premier plan.
+   Les silhouettes sont deux SVG du thème utilisés comme masques : elles suivent le jeu de couleurs.
+   Le ciel reste volontairement assez sombre pour que tous les textes se lisent dessus.
+   Inspiré du genre (jeux d'action en ville, au soleil) : aucun logo, nom ni image d'un jeu existant. */
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700&display=swap');
+
+:root {
+  --sans: 'Archivo', 'Segoe UI', sans-serif;
+  --display: 'Anton', 'Archivo', Impact, sans-serif;
+  --fg-rgb: 255 240 247;
+  --shade-rgb: 10 2 16;
+  --on-art-rgb: 255 246 250;
+  --brand-rgb: var(--accent-2-rgb);
+  --sidebar: transparent;
+  --surface-2: rgb(var(--card-rgb));
+  --control: rgb(var(--raised-rgb));
+  --control-strong: var(--accent);
+  --text: #fff6fa;
+  --text-2: #f3dfe9;
+  --muted: #dcc3d1;
+  --on-accent: #24071c;
+  --on-text: #24071c;
+  --positive: #7fe38c;
+  --material: rgb(var(--bg-rgb) / 0.92);
+  --line: rgb(var(--fg-rgb) / 0.14);
+  --line-strong: rgb(var(--fg-rgb) / 0.28);
+  --neon: linear-gradient(90deg, var(--accent), var(--accent-2));
+  --panel: rgb(var(--bg-rgb) / 0.82);
+  --horizon: 21vh;
+  --art-fallback: linear-gradient(180deg, var(--sky-2), var(--sky-3));
+  --art-fallback-flat: linear-gradient(180deg, var(--sky-2), var(--sky-3));
+  --btn-primary: var(--neon);
+  --btn-primary-hover: linear-gradient(90deg, color-mix(in srgb, var(--accent), white 18%), color-mix(in srgb, var(--accent-2), white 18%));
+  --btn-primary-press: linear-gradient(90deg, color-mix(in srgb, var(--accent), black 10%), color-mix(in srgb, var(--accent-2), black 10%));
+  --btn-primary-edge: transparent;
+  --radius-cover: 4px;
+  --radius-tile: 6px;
+}
+
+/* ── Le décor : ciel, soleil et mer sur <html>, silhouettes sur <body> ── */
+html {
+  --glint: linear-gradient(90deg, transparent, var(--sun) 30% 70%, transparent);
+  background:
+    var(--glint) 74.4% calc(100% - var(--horizon) + 2vh) / 20vh 3px no-repeat,
+    var(--glint) 73.6% calc(100% - var(--horizon) + 4.2vh) / 15vh 3px no-repeat,
+    var(--glint) 74.2% calc(100% - var(--horizon) + 7vh) / 10vh 3px no-repeat,
+    var(--glint) 73.8% calc(100% - var(--horizon) + 10.4vh) / 6vh 2px no-repeat,
+    linear-gradient(0deg, var(--sea-2) 0, var(--sea-1) var(--horizon), transparent var(--horizon)),
+    radial-gradient(circle at 74% calc(100% - var(--horizon) - 5vh), var(--sun) 0 11vh, transparent calc(11vh + 1px)),
+    radial-gradient(circle at 74% calc(100% - var(--horizon) - 5vh), color-mix(in srgb, var(--sun), transparent 45%) 0, transparent 46vh),
+    linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 34%, var(--sky-3) 62%, var(--sky-4) calc(100% - var(--horizon)));
+}
+:root:not(.theme-opt-scene) { background: linear-gradient(180deg, var(--sky-1), var(--sky-2) 130%); }
+body { background: transparent; color: var(--text); letter-spacing: 0.006em; word-spacing: 0.05em; }
+.content::before { display: none; }
+:is([data-part="app"], [data-part="content"]) { background: transparent; }
+:root.theme-opt-scene body::before, :root.theme-opt-scene body::after { content: ''; position: fixed; z-index: -1; pointer-events: none; }
+/* Front de mer : posé sur l'horizon */
+:root.theme-opt-scene body::before {
+  left: 0; right: 0; bottom: var(--horizon); height: 13vh; background: var(--city);
+  -webkit-mask: url('front-de-mer.svg') 0 100% / auto 100% repeat-x; mask: url('front-de-mer.svg') 0 100% / auto 100% repeat-x;
+}
+/* Palmiers : à droite, au premier plan ; ils bougent à peine, comme sous une brise */
+:root.theme-opt-scene body::after {
+  right: -3vh; bottom: -2vh; width: 58vh; height: 84vh; background: var(--palm);
+  -webkit-mask: url('palmiers.svg') 100% 100% / auto 100% no-repeat; mask: url('palmiers.svg') 100% 100% / auto 100% no-repeat;
+  transform-origin: 80% 100%; animation: vice-brise 9s ease-in-out infinite alternate;
+}
+@keyframes vice-brise { from { transform: rotate(-0.5deg); } to { transform: rotate(0.7deg); } }
+@media (prefers-reduced-motion: reduce) { :root.theme-opt-scene body::after { animation: none; } }
+
+/* ── Typo : grands titres étroits d'affiche ── */
+h1, h2.section, .toolbar h1, .modal h2, .prefs-head h2 { font-family: var(--display); font-weight: 400; letter-spacing: 0.01em; }
+:is(.spotlight, .game-hero) h1 { letter-spacing: 0.01em !important; }
+.toolbar h1 { font-size: 44px; line-height: 1.1; }
+h2.section { font-size: 27px; line-height: 1.2; }
+[data-part="brand"] .wordmark, [data-part="brand"] .wordmark b { font-family: var(--display); font-weight: 400; font-size: 18px; letter-spacing: 0.02em; color: var(--text); }
+:is(.stats, [data-part="week-card"]) .v { font-family: var(--display); font-weight: 400; letter-spacing: 0.01em; }
+.stats .v { font-size: 25px; }
+
+/* ── Barre latérale : verre sombre, les palmiers passent derrière ── */
+[data-part="sidebar"] { background: var(--panel) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset -1px 0 0 var(--line); }
+[data-part="sidebar"] .nav-item { border-radius: 4px; font-weight: 600; color: var(--text-2); background: transparent; box-shadow: none !important; }
+[data-part="sidebar"] .nav-item:hover { background: rgb(var(--accent-rgb) / 0.16); color: var(--text); }
+[data-part="sidebar"] .nav-item.active { background: var(--neon); color: var(--on-accent); }
+[data-part="sidebar"] .nav-item.active :is(svg, .count, .plat-ico) { color: var(--on-accent); }
+[data-part="nav-collections"] .nav-sec-toggle { color: var(--accent); font-weight: 700; }
+[data-part="nav-collections"] .nav-sec-toggle:hover { color: var(--accent-2); }
+[data-part="week-card"] { background: transparent; }
+[data-part="week-card"] .v { font-size: 27px; color: var(--accent-2); }
+
+/* Étoiles de recherche (option) : éteintes au calme, elles s'allument et clignotent quand un jeu tourne */
+:root.theme-opt-stars [data-part="week-card"]::before {
+  content: '★★★★★'; font: 17px/1 'Segoe UI Symbol', sans-serif; letter-spacing: 3px; margin-bottom: 8px; color: rgb(var(--fg-rgb) / 0.22);
+}
+:root.theme-opt-stars body:has(.lamp.live, .btn-running) [data-part="week-card"]::before { color: var(--accent-2); animation: vice-recherche 0.9s steps(1) infinite; }
+@keyframes vice-recherche { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { :root.theme-opt-stars body:has(.lamp.live, .btn-running) [data-part="week-card"]::before { animation: none; } }
+
+/* ── Barre du haut et boutons ── */
+.segmented, .seg-chips, .search { background: var(--panel) !important; box-shadow: inset 0 0 0 1px var(--line) !important; border-radius: 6px !important; }
+.segmented button, .seg-chips button { border-radius: 4px !important; color: var(--text-2); font-weight: 600; }
+.segmented button.active, .seg-chips button.on { background: var(--neon) !important; color: var(--on-accent) !important; box-shadow: none !important; }
+.search:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent) !important; }
+:is(.btn, .chip, .icon-btn, .select, .filter select, .tag-toggle, .field select) { border-radius: 5px !important; font-weight: 600; }
+:is(.btn-glass, .btn-ghost, .icon-btn, .chip:not(.on), .select, .filter select, .tag-toggle:not(.on)) { background-color: var(--panel) !important; color: var(--text); box-shadow: inset 0 0 0 1px var(--line) !important; }
+:is(.btn-glass, .btn-ghost, .icon-btn, .chip:not(.on), .select, .filter select, .tag-toggle:not(.on)):hover { background-color: rgb(var(--raised-rgb)) !important; box-shadow: inset 0 0 0 1px var(--accent) !important; }
+.btn-primary, .btn-light, .cover .quick { background: var(--btn-primary) !important; color: var(--on-accent) !important; box-shadow: none !important; }
+.btn-primary:hover, .btn-light:hover { background: var(--btn-primary-hover) !important; }
+.btn-primary:active, .btn-light:active { background: var(--btn-primary-press) !important; }
+.btn-primary { font-family: var(--display); font-weight: 400 !important; letter-spacing: 0.03em; }
+.chip.on, .tag-toggle.on { background: var(--accent) !important; color: var(--on-accent) !important; }
+.avatar { background: var(--accent) !important; color: var(--on-accent) !important; }
+
+/* ── Jaquettes : cases d'affiche, bord blanc franc au survol ── */
+[data-part="cover"] { box-shadow: 0 0 0 2px rgb(var(--glass-rgb)), 0 8px 18px rgb(var(--shade-rgb) / 0.4) !important; }
+[data-part="game-card"]:is(:hover, :focus-visible) [data-part="cover"] { box-shadow: 0 0 0 3px #ffffff, 0 16px 30px rgb(var(--shade-rgb) / 0.55) !important; transform: translateY(-3px); }
+[data-part="game-card"] .t { font-weight: 700; }
+[data-part="game-card"] :is(.t, .s), .toolbar h1, h2.section, .section-sub, .sub { text-shadow: 0 1px 3px rgb(var(--shade-rgb) / 0.55); }
+:is([data-part="tile"], [data-part="resume-card"], .stats, .group, .dl-item, .dl-sched, .dl-empty, .dl-hero) { background: var(--panel) !important; box-shadow: inset 0 0 0 1px var(--line) !important; }
+.dl-sched .dl-item { background: transparent !important; box-shadow: none !important; }
+.stats { padding: 16px 20px; }
+:is(.stats, .group) { border-radius: 8px !important; }
+
+/* ── Bannières : l'image s'efface en bas sur le décor ── */
+:is(.spotlight, .game-hero, .spotlight-frame) { background: transparent !important; box-shadow: none !important; }
+:is(.spotlight, .game-hero) :is(.bg, video, .shade) { -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent 100%); mask-image: linear-gradient(180deg, #000 80%, transparent 100%); }
+.spotlight .shade, .game-hero .shade { background: linear-gradient(0deg, rgb(var(--bg-rgb)) 0%, rgb(var(--bg-rgb) / 0.62) 24%, transparent 58%), linear-gradient(90deg, rgb(var(--bg-rgb) / 0.78), transparent 58%); }
+:is(.spotlight, .game-hero) :is(.kicker, p, .meta-row) { text-shadow: 0 1px 3px rgb(var(--shade-rgb) / 0.7); }
+:is(.spotlight, .game-hero) .kicker { color: color-mix(in srgb, var(--accent-2), white 45%); font-weight: 700; }
+.hero-price s { color: rgb(var(--on-art-rgb) / 0.82); }
+.hero-price b, .price-tag b { font-family: var(--display); font-weight: 400; color: var(--positive); }
+
+/* ── Fenêtres, menus, messages ── */
+.modal { background: rgb(var(--bg-rgb)) !important; border-radius: 10px !important; box-shadow: 0 0 0 1px var(--line-strong), 0 30px 70px rgb(var(--shade-rgb) / 0.75) !important; }
+.modal .group { background: rgb(var(--card-rgb)) !important; }
+.prefs-side { background: rgb(var(--glass-rgb)) !important; }
+.prefs-cats button.on, .prefs-me.on { background: var(--neon) !important; color: var(--on-accent) !important; }
+.prefs-cats button.on svg { color: var(--on-accent); }
+.ctx-menu, .inbox { background: rgb(var(--popover-rgb)) !important; border-radius: 6px !important; box-shadow: 0 0 0 1px var(--line-strong), 0 16px 36px rgb(var(--shade-rgb) / 0.6) !important; }
+.ctx-menu button:hover { background: var(--accent) !important; color: var(--on-accent) !important; }
+/* Message « mission accomplie » : lettres d'affiche sur bande sombre */
+.toast { background: rgb(var(--glass-rgb) / 0.95) !important; color: var(--accent-2) !important; border-radius: 4px !important; font-family: var(--display); font-weight: 400; font-size: 18px; letter-spacing: 0.02em; }
+:is(.row-switch, .home-toggles) input[type="checkbox"]:checked { background: var(--accent) !important; }
+.hl-row .bar span, .cover-dl div { background: var(--neon); }
+select option { background: rgb(var(--card-rgb)); color: var(--text); }
+::-webkit-scrollbar-thumb { background: rgb(var(--accent-rgb) / 0.55); }
